@@ -115,15 +115,78 @@ fn dpapi(_data: &[u8], _protect: bool) -> Option<Vec<u8>> {
     None
 }
 
+fn local_secret_key() -> Option<[u8; 32]> {
+    use std::io::Write;
+    let dir = std::path::PathBuf::from(crate::util::app_data_dir());
+    std::fs::create_dir_all(&dir).ok()?;
+    let file = dir.join("secret.key");
+    if let Ok(bytes) = std::fs::read(&file) {
+        if bytes.len() == 32 {
+            let mut key = [0u8; 32];
+            key.copy_from_slice(&bytes);
+            return Some(key);
+        }
+    }
+    let mut key = [0u8; 32];
+    key[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
+    key[16..].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
+    if let Ok(mut f) = std::fs::File::create(&file) {
+        let _ = f.write_all(&key);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600));
+        }
+    }
+    Some(key)
+}
+
+fn encrypt_local(key: &str) -> Option<String> {
+    use chacha20poly1305::aead::{Aead, KeyInit};
+    use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+    let key_bytes = local_secret_key()?;
+    let cipher = ChaCha20Poly1305::new_from_slice(&key_bytes).ok()?;
+    let raw = uuid::Uuid::new_v4();
+    let nonce_bytes = &raw.as_bytes()[..12];
+    let ct = cipher
+        .encrypt(Nonce::from_slice(nonce_bytes), key.as_bytes())
+        .ok()?;
+    let mut out = nonce_bytes.to_vec();
+    out.extend_from_slice(&ct);
+    Some(format!("enc2:{}", B64.encode(out)))
+}
+
+fn decrypt_local(rest: &str) -> Option<String> {
+    use chacha20poly1305::aead::{Aead, KeyInit};
+    use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+    let raw = B64.decode(rest).ok()?;
+    if raw.len() < 12 {
+        return None;
+    }
+    let key_bytes = local_secret_key()?;
+    let cipher = ChaCha20Poly1305::new_from_slice(&key_bytes).ok()?;
+    let pt = cipher
+        .decrypt(Nonce::from_slice(&raw[..12]), &raw[12..])
+        .ok()?;
+    String::from_utf8(pt).ok()
+}
+
 pub fn encrypt_key(key: &str) -> String {
-    if let Some(enc) = dpapi(key.as_bytes(), true) {
-        return format!("enc:{}", B64.encode(enc));
+    if cfg!(target_os = "windows") {
+        if let Some(enc) = dpapi(key.as_bytes(), true) {
+            return format!("enc:{}", B64.encode(enc));
+        }
+    } else if let Some(enc) = encrypt_local(key) {
+        return enc;
     }
     format!("b64:{}", B64.encode(key.as_bytes()))
 }
 
 pub fn decrypt_key(enc: Option<&str>) -> Option<String> {
     let enc = enc?;
+    if let Some(rest) = enc.strip_prefix("enc2:") {
+        return decrypt_local(rest);
+    }
     if let Some(rest) = enc.strip_prefix("enc:") {
         let raw = B64.decode(rest).ok()?;
         let dec = dpapi(&raw, false)?;
@@ -1951,7 +2014,7 @@ mod tests {
     #[test]
     fn encrypts_and_decrypts_keys() {
         let enc = encrypt_key("sk-test-secret-12345");
-        assert!(enc.starts_with("enc:") || enc.starts_with("b64:"));
+        assert!(enc.starts_with("enc:") || enc.starts_with("enc2:") || enc.starts_with("b64:"));
         assert_eq!(
             decrypt_key(Some(&enc)).as_deref(),
             Some("sk-test-secret-12345")

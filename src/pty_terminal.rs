@@ -95,12 +95,13 @@ pub fn create_command(input: &Value) -> Result<Value, String> {
             pixel_height: 0,
         })
         .map_err(|e| format!("Не удалось создать PTY: {e}"))?;
+    let shell = crate::util::default_shell();
     let mut cmd = if cfg!(windows) {
-        let mut c = CommandBuilder::new("powershell.exe");
+        let mut c = CommandBuilder::new(shell);
         c.args(["-NoLogo", "-NoProfile"]);
         c
     } else {
-        CommandBuilder::new("bash")
+        CommandBuilder::new(shell)
     };
     if std::path::Path::new(&cwd).is_dir() {
         cmd.cwd(cwd);
@@ -110,7 +111,7 @@ pub fn create_command(input: &Value) -> Result<Value, String> {
     let mut child = pair
         .slave
         .spawn_command(cmd)
-        .map_err(|e| format!("Не удалось запустить PowerShell: {e}"))?;
+        .map_err(|e| format!("Не удалось запустить оболочку: {e}"))?;
     let killer = child.clone_killer();
     let mut reader = pair
         .master

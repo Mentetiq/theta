@@ -9,7 +9,7 @@ use crate::provider_config::{
 use crate::store;
 use crate::terminal;
 use crate::tools;
-use crate::util::{home_dir, now_ms, valid_dir};
+use crate::util::{home_dir, now_ms, open_path, platform_os, valid_dir, webview_engine};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -203,7 +203,8 @@ pub async fn handle_api(
                 "settings": settings,
                 "sessions": store::list_sessions(),
                 "appVersion": env!("CARGO_PKG_VERSION"),
-                "platform": "win32",
+                "platform": platform_os(),
+                "webview": webview_engine(),
                 "opencode": provider_config::detect_opencode(),
                 "bridge": bridge,
                 "ollama": ollama,
@@ -524,19 +525,17 @@ pub async fn handle_api(
         "app:info" => Ok(json!({
             "version": env!("CARGO_PKG_VERSION"),
             "electron": "Rust / Tauri",
-            "chrome": "WebView2",
+            "chrome": webview_engine(),
             "node": "—",
-            "platform": "win32",
+            "platform": platform_os(),
+            "webview": webview_engine(),
             "arch": "x64",
             "dataDir": store::data_dir(),
         })),
         "app:openDataDir" => {
             let dir = store::data_dir();
             let _ = std::fs::create_dir_all(&dir);
-            std::process::Command::new("explorer.exe")
-                .arg(&dir)
-                .spawn()
-                .map_err(|e| e.to_string())?;
+            open_path(&dir)?;
             Ok(Value::Null)
         }
         "app:isMaximized" => Ok(json!(window.is_maximized().unwrap_or(false))),

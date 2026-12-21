@@ -177,7 +177,13 @@ fn enabled_skills_brief(workspace: &str) -> Vec<Value> {
 fn build_system_prompt(session: &Value, pinned: &[Value]) -> String {
     let workspace = session["workspace"].as_str().unwrap_or("");
     let mode = session["mode"].as_str().unwrap_or("build");
-    let platform = "Windows (PowerShell)";
+    let platform = if cfg!(target_os = "windows") {
+        "Windows (PowerShell)"
+    } else if cfg!(target_os = "macos") {
+        "macOS (sh/bash)"
+    } else {
+        "Linux (sh/bash)"
+    };
     let today = date_ymd();
     let mode_block = if mode == "plan" {
         "Current mode: PLAN (read-only). You may inspect files, search code and fetch URLs, but you must NOT create, edit or delete files or run shell commands. Investigate thoroughly, then answer with a clear, concrete implementation plan: steps, files to touch, risks and verification."

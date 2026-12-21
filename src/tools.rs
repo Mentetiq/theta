@@ -804,7 +804,7 @@ async fn tool_fetch_url(args: &Value, abort_rx: &watch::Receiver<bool>) -> ToolE
         .to_string();
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(25))
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Theta/3.4")
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Theta/3.5")
         .build()
         .unwrap_or_default();
     let mut req = if method == "POST" {
@@ -1010,6 +1010,7 @@ pub fn shell_helper_path() -> PathBuf {
     PathBuf::from(store::data_dir()).join("shell-helper.ps1")
 }
 
+#[cfg(windows)]
 pub fn ensure_shell_helper() -> Result<PathBuf, String> {
     let file = shell_helper_path();
     if let Some(parent) = file.parent() {
@@ -1049,11 +1050,25 @@ exit 0
     Ok(file)
 }
 
+#[cfg(not(windows))]
+pub fn ensure_shell_helper() -> Result<PathBuf, String> {
+    Ok(PathBuf::new())
+}
+
 pub async fn kill_process_tree(pid: u32) {
     #[cfg(windows)]
     {
         let _ = tokio::process::Command::new("taskkill")
             .args(["/pid", &pid.to_string(), "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = tokio::process::Command::new("pkill")
+            .args(["-TERM", "-P", &pid.to_string()])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
@@ -1108,11 +1123,13 @@ pub async fn run_shell_capture_input(
     mut abort_rx: watch::Receiver<bool>,
     input: Option<String>,
 ) -> Result<ShellCapture, String> {
-    let helper = ensure_shell_helper()?;
     let started = now_ms();
     let has_input = input.is_some();
-    let mut child = tokio::process::Command::new("powershell.exe")
-        .args([
+    #[cfg(windows)]
+    let mut cmd = {
+        let helper = ensure_shell_helper()?;
+        let mut c = tokio::process::Command::new("powershell.exe");
+        c.args([
             "-NoLogo",
             "-NoProfile",
             "-NonInteractive",
@@ -1121,18 +1138,36 @@ pub async fn run_shell_capture_input(
             "-File",
         ])
         .arg(&helper)
-        .current_dir(cwd)
         .env("THETA_SHELL_COMMAND", command)
+        .creation_flags(0x08000000); // CREATE_NO_WINDOW
+        c
+    };
+    #[cfg(not(windows))]
+    let mut cmd = {
+        let shell = crate::util::unix_shell();
+        let mut c = tokio::process::Command::new(shell);
+        if shell.ends_with("bash") {
+            c.args(["-lc", command]);
+        } else {
+            c.args(["-c", command]);
+        }
+        c
+    };
+    cmd.current_dir(cwd)
         .stdin(if has_input {
             Stdio::piped()
         } else {
             Stdio::null()
         })
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(0x08000000) // CREATE_NO_WINDOW
-        .spawn()
-        .map_err(|e| format!("Не удалось запустить PowerShell: {e}"))?;
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| {
+        if cfg!(windows) {
+            format!("Не удалось запустить PowerShell: {e}")
+        } else {
+            format!("Не удалось запустить оболочку: {e}")
+        }
+    })?;
     let pid = child.id().unwrap_or(0);
     let mut stdin_pipe = child.stdin.take();
     let stdout_pipe = child.stdout.take();
@@ -1290,7 +1325,13 @@ mod tests {
         assert_eq!(normalize_rel("./src//main.rs").unwrap(), "src/main.rs");
         assert!(normalize_rel("../secret.txt").is_err());
         assert!(normalize_rel("src/../../secret.txt").is_err());
+        #[cfg(windows)]
         assert!(normalize_rel("C:/Windows/win.ini").is_err());
+        #[cfg(not(windows))]
+        assert_eq!(
+            normalize_rel("C:/Windows/win.ini").unwrap(),
+            "C:/Windows/win.ini"
+        );
     }
 
     #[test]

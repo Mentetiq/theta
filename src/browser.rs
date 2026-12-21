@@ -614,38 +614,112 @@ async fn tool_screenshot() -> (String, bool) {
     let _ = std::fs::create_dir_all(&dir);
     let file = dir.join(format!("browser-{}.png", now_ms()));
     let path_str = file.to_string_lossy().to_string();
-    let script = format!(
-        "Add-Type -AssemblyName System.Drawing; Add-Type -AssemblyName System.Windows.Forms; $bmp = New-Object System.Drawing.Bitmap({pw}, {ph}); $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen({px}, {py}, 0, 0, $bmp.Size); $bmp.Save('{}', [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()",
-        path_str.replace('\'', "''")
-    );
-    let output = tokio::process::Command::new("powershell.exe")
-        .args([
-            "-NoLogo",
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &script,
-        ])
-        .output()
-        .await;
-    match output {
-        Ok(out) if out.status.success() && file.is_file() => {
-            (format!("Browser screenshot saved: {path_str}"), false)
-        }
-        Ok(out) => (
-            format!(
-                "Screenshot failed: {}",
-                String::from_utf8_lossy(&out.stderr)
-                    .trim()
-                    .chars()
-                    .take(300)
-                    .collect::<String>()
+    #[cfg(target_os = "windows")]
+    {
+        let script = format!(
+            "Add-Type -AssemblyName System.Drawing; Add-Type -AssemblyName System.Windows.Forms; $bmp = New-Object System.Drawing.Bitmap({pw}, {ph}); $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen({px}, {py}, 0, 0, $bmp.Size); $bmp.Save('{}', [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()",
+            path_str.replace('\'', "''")
+        );
+        let output = tokio::process::Command::new("powershell.exe")
+            .args([
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                &script,
+            ])
+            .output()
+            .await;
+        return match output {
+            Ok(out) if out.status.success() && file.is_file() => {
+                (format!("Browser screenshot saved: {path_str}"), false)
+            }
+            Ok(out) => (
+                format!(
+                    "Screenshot failed: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                        .trim()
+                        .chars()
+                        .take(300)
+                        .collect::<String>()
+                ),
+                true,
             ),
+            Err(e) => (format!("Screenshot failed: {e}"), true),
+        };
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let rect = format!("-R{px},{py},{pw},{ph}");
+        let output = tokio::process::Command::new("screencapture")
+            .args(["-x", &rect, &path_str])
+            .output()
+            .await;
+        return match output {
+            Ok(out) if out.status.success() && file.is_file() => {
+                (format!("Browser screenshot saved: {path_str}"), false)
+            }
+            Ok(out) => (
+                format!(
+                    "Screenshot failed: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                        .trim()
+                        .chars()
+                        .take(300)
+                        .collect::<String>()
+                ),
+                true,
+            ),
+            Err(e) => (format!("Screenshot failed: {e}"), true),
+        };
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let crop = format!("{pw}x{ph}+{px}+{py}");
+        let attempt = tokio::process::Command::new("import")
+            .args(["-window", "root", "-crop", &crop, &path_str])
+            .output()
+            .await;
+        let ok = matches!(&attempt, Ok(out) if out.status.success() && file.is_file());
+        if ok {
+            return (format!("Browser screenshot saved: {path_str}"), false);
+        }
+        let fallback = tokio::process::Command::new("gnome-screenshot")
+            .args(["-f", &path_str])
+            .output()
+            .await;
+        return match fallback {
+            Ok(out) if out.status.success() && file.is_file() => {
+                (format!("Browser screenshot saved: {path_str}"), false)
+            }
+            Ok(out) => (
+                format!(
+                    "Screenshot failed (install ImageMagick 'import' or gnome-screenshot): {}",
+                    String::from_utf8_lossy(&out.stderr)
+                        .trim()
+                        .chars()
+                        .take(300)
+                        .collect::<String>()
+                ),
+                true,
+            ),
+            Err(e) => (
+                format!(
+                    "Screenshot failed (install ImageMagick 'import' or gnome-screenshot): {e}"
+                ),
+                true,
+            ),
+        };
+    }
+    #[cfg(not(any(unix, target_os = "windows")))]
+    {
+        let _ = (&path_str, px, py, pw, ph);
+        (
+            "Browser screenshots are not supported on this platform.".to_string(),
             true,
-        ),
-        Err(e) => (format!("Screenshot failed: {e}"), true),
+        )
     }
 }
 

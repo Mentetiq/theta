@@ -754,10 +754,7 @@ pub fn open_skill_dir(dir: Option<&str>) -> Result<(), String> {
     if !target.is_dir() {
         return Err("Папка навыка не найдена.".into());
     }
-    std::process::Command::new("explorer.exe")
-        .arg(&target)
-        .spawn()
-        .map_err(|e| e.to_string())?;
+    crate::util::open_path(&target.to_string_lossy())?;
     Ok(())
 }
 

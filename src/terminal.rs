@@ -1,4 +1,6 @@
-use crate::tools::{ensure_shell_helper, kill_process_tree};
+#[cfg(windows)]
+use crate::tools::ensure_shell_helper;
+use crate::tools::kill_process_tree;
 use crate::util::now_ms;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -40,10 +42,6 @@ pub fn terminal_run(input: &Value) -> Value {
     if !std::path::Path::new(&workspace).is_dir() {
         return json!({ "ok": false, "error": "Рабочая папка проекта недоступна." });
     }
-    let helper = match ensure_shell_helper() {
-        Ok(h) => h,
-        Err(e) => return json!({ "ok": false, "error": e }),
-    };
     let (abort_tx, mut abort_rx) = watch::channel(false);
     running()
         .lock()
@@ -51,29 +49,53 @@ pub fn terminal_run(input: &Value) -> Value {
         .insert(execution_id.clone(), abort_tx);
     tokio::spawn(async move {
         let started = now_ms();
-        let mut cmd = tokio::process::Command::new("powershell.exe");
-        cmd.args([
-            "-NoLogo",
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-File",
-        ])
-        .arg(&helper)
-        .current_dir(&workspace)
-        .env("THETA_SHELL_COMMAND", &command)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
         #[cfg(windows)]
-        cmd.creation_flags(0x08000000);
+        let mut cmd = {
+            let helper = match ensure_shell_helper() {
+                Ok(h) => h,
+                Err(e) => {
+                    running().lock().unwrap().remove(&execution_id);
+                    crate::emit(
+                        json!({ "type": "terminal:exit", "executionId": execution_id, "code": Value::Null, "durationMs": now_ms() - started, "error": e }),
+                    );
+                    return;
+                }
+            };
+            let mut c = tokio::process::Command::new("powershell.exe");
+            c.args([
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+            ])
+            .arg(&helper)
+            .env("THETA_SHELL_COMMAND", &command);
+            c.creation_flags(0x08000000);
+            c
+        };
+        #[cfg(not(windows))]
+        let mut cmd = {
+            let shell = crate::util::unix_shell();
+            let mut c = tokio::process::Command::new(shell);
+            if shell.ends_with("bash") {
+                c.args(["-lc", &command]);
+            } else {
+                c.args(["-c", &command]);
+            }
+            c
+        };
+        cmd.current_dir(&workspace)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
                 running().lock().unwrap().remove(&execution_id);
                 crate::emit(
-                    json!({ "type": "terminal:exit", "executionId": execution_id, "code": Value::Null, "durationMs": now_ms() - started, "error": format!("Не удалось запустить PowerShell: {e}") }),
+                    json!({ "type": "terminal:exit", "executionId": execution_id, "code": Value::Null, "durationMs": now_ms() - started, "error": format!("Не удалось запустить оболочку: {e}") }),
                 );
                 return;
             }
