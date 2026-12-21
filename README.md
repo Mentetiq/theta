@@ -3,15 +3,15 @@
 </div>
 
 <p align="center">
-  <img src="docs/badges/platform.svg" alt="Windows · WebView2" />
-  <img src="docs/badges/stack.svg" alt="Rust · Tauri 2" />
-  <img src="docs/badges/languages.svg" alt="13 languages · English default" />
-  <img src="docs/badges/tests.svg" alt="21 tests · Clippy · E2E" />
-  <img src="docs/badges/license.svg" alt="MIT" />
+  <img src="docs/badges/platform.svg?v=2" alt="Windows · WebView2" />
+  <img src="docs/badges/stack.svg?v=2" alt="Rust · Tauri 2" />
+  <img src="docs/badges/languages.svg?v=2" alt="13 languages · English default" />
+  <img src="docs/badges/tests.svg?v=2" alt="21 tests · Clippy · E2E" />
+  <img src="docs/badges/license.svg?v=2" alt="MIT" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mentetiq/theta/releases/latest"><img src="docs/badges/download.svg" alt="Download Theta.exe" /></a>
+  <a href="https://github.com/Mentetiq/theta/releases/latest"><img src="docs/badges/download.svg?v=2" alt="Download Theta.exe" /></a>
 </p>
 
 ## 01 / About
