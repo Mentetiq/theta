@@ -466,9 +466,20 @@ pub async fn handle_api(
         "sessions:delete" => {
             let id = arg(0).as_str().unwrap_or("").to_string();
             if agent::is_session_running(&id) {
-                return Err(
-                    "Theta ещё отвечает в этой сессии. Остановите ответ, затем удалите её.".into(),
-                );
+                // Stop the active run and wait for it to finish so it cannot
+                // re-create the session file after deletion.
+                agent::abort_session(&id);
+                for _ in 0..80 {
+                    if !agent::is_session_running(&id) {
+                        break;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                }
+                if agent::is_session_running(&id) {
+                    return Err(
+                        "Theta ещё отвечает в этой сессии. Остановите ответ и повторите.".into(),
+                    );
+                }
             }
             store::delete_session(&id);
             crate::emit(json!({ "type": "session:deleted", "id": id }));
