@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="248" height="34" viewBox="0 0 248 34">
+  <rect x="0.5" y="0.5" width="247" height="33" rx="8" fill="#0b0b0b" stroke="#2e2e2e"/>
+  <circle cx="20" cy="17" r="7" fill="none" stroke="#f5f5f5" stroke-width="2.2"/>
+  <path d="M16 17h8" stroke="#f5f5f5" stroke-width="2.2"/>
+  <text x="36" y="21.5" font-family="Consolas, 'JetBrains Mono', monospace" font-size="12" letter-spacing="1.2" fill="#f5f5f5">21 TESTS · CLIPPY · E2E</text>
+</svg>
