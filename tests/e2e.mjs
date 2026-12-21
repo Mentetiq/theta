@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { launchProcess } from './process.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -38,7 +38,7 @@ if (!fs.existsSync(exe)) {
 }
 const stderrFile = path.join(outDir, 'stderr.log');
 const out = fs.openSync(stderrFile, 'w');
-const child = spawn(exe, [], {
+const child = launchProcess(exe, [], {
   cwd: thetaRoot,
   env: {
     ...process.env,

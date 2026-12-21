@@ -8,3 +8,7 @@
 /tests/.ui-harness/
 /tests/.harness-shots/
 *.log
+
+# Environment files
+.env
+.env.*
