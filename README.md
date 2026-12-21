@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/banner.svg?v=2" alt="Theta — AI coding agent for Windows by Mentetiq" width="100%" />
+  <img src="docs/banner.svg?v=3" alt="Theta — AI coding agent for Windows by Mentetiq" width="100%" />
 </div>
 
 <p align="center">
