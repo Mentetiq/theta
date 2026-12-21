@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="310" height="46" viewBox="0 0 310 46">
-  <rect x="0.5" y="0.5" width="309" height="45" rx="10" fill="#f5f5f5" stroke="#d4d4d4"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="228" height="46" viewBox="0 0 228 46">
+  <rect x="0.5" y="0.5" width="227" height="45" rx="10" fill="#f5f5f5" stroke="#d4d4d4"/>
   <path d="M24 13v12m0 0-5-5m5 5 5-5M17 31h14" fill="none" stroke="#0a0a0a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="44" y="28.5" font-family="Consolas, 'JetBrains Mono', monospace" font-size="13" font-weight="700" letter-spacing="1.6" fill="#0a0a0a">DOWNLOAD · THETA.EXE</text>
+  <text x="44" y="28.5" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="13" font-weight="700" fill="#0a0a0a" textLength="162.0" lengthAdjust="spacingAndGlyphs">DOWNLOAD · THETA.EXE</text>
 </svg>
