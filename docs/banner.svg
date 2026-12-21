@@ -1,56 +1,54 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="600" viewBox="0 0 1800 600" role="img" aria-label="Theta — AI coding agent for Windows by Mentetiq">
   <defs>
-    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
-      <path d="M60 0H0v60" fill="none" stroke="#1a1a1a" stroke-width="1"/>
+    <pattern id="dots" width="30" height="30" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#ffffff" opacity="0.5"/>
     </pattern>
-    <radialGradient id="halo" cx="25%" cy="50%" r="32%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.07"/>
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
   </defs>
 
-  <rect width="1800" height="600" fill="#070707"/>
-  <rect width="1800" height="600" fill="url(#grid)" opacity="0.65"/>
-  <rect width="1800" height="600" fill="url(#halo)"/>
+  <rect width="1800" height="600" fill="#060606"/>
+  <rect x="32" y="32" width="1736" height="536" rx="18" fill="none" stroke="#202020" stroke-width="1.5"/>
+  <rect x="33" y="33" width="1734" height="534" rx="17" fill="url(#dots)" opacity="0.16"/>
 
-  <!-- top strip -->
-  <line x1="96" y1="86" x2="1704" y2="86" stroke="#242424"/>
-  <text x="96" y="68" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="18" letter-spacing="4" fill="#f0f0f0">MENTETIQ</text>
-  <text x="900" y="68" text-anchor="middle" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="16" letter-spacing="4" fill="#777777">PROJECTS &amp; TOOLS BY SYNT2X</text>
-  <text x="1704" y="68" text-anchor="end" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="16" letter-spacing="3" fill="#bbbbbb">THETA / 3.5</text>
-
-  <!-- giant theta mark -->
-  <g transform="translate(400 304)">
-    <circle r="236" fill="none" stroke="#1e1e1e" stroke-width="1"/>
-    <circle r="204" fill="none" stroke="#2c2c2c" stroke-width="1" stroke-dasharray="2 10"/>
-    <line x1="0" y1="-264" x2="0" y2="-226" stroke="#3a3a3a" stroke-width="1.5"/>
-    <line x1="0" y1="226" x2="0" y2="264" stroke="#3a3a3a" stroke-width="1.5"/>
-    <line x1="-264" y1="0" x2="-226" y2="0" stroke="#3a3a3a" stroke-width="1.5"/>
-    <line x1="226" y1="0" x2="264" y2="0" stroke="#3a3a3a" stroke-width="1.5"/>
-    <circle r="146" fill="none" stroke="#f5f5f5" stroke-width="64"/>
-    <path d="M-62 0H62" stroke="#f5f5f5" stroke-width="64"/>
-    <circle r="164" fill="none" stroke="#111111" stroke-width="1.5"/>
+  <!-- centered atmospheric circles -->
+  <g fill="none" stroke="#161616" stroke-width="1">
+    <circle cx="900" cy="286" r="250"/>
+    <circle cx="900" cy="286" r="205"/>
+    <circle cx="900" cy="286" r="162"/>
+  </g>
+  <g stroke="#1b1b1b" stroke-width="1">
+    <line x1="560" y1="286" x2="1240" y2="286"/>
+    <line x1="900" y1="52" x2="900" y2="116"/>
+    <line x1="900" y1="456" x2="900" y2="488"/>
   </g>
 
-  <!-- wordmark block -->
-  <text x="744" y="290" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="196" font-weight="800" letter-spacing="-6" fill="#f7f7f7">Theta</text>
-  <rect x="752" y="326" width="112" height="6" fill="#f5f5f5"/>
-  <text x="750" y="392" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="44" font-weight="600" letter-spacing="0.5" fill="#e6e6e6">AI coding agent for Windows.</text>
-  <text x="752" y="432" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="17" letter-spacing="3" fill="#8c8c8c">NATIVE RUST · SINGLE EXECUTABLE · NO ELECTRON</text>
-
-  <!-- three numbered specs -->
-  <g font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace">
-    <line x1="752" y1="462" x2="1704" y2="462" stroke="#242424"/>
-    <text x="752" y="496" font-size="15" letter-spacing="2" fill="#666666">01</text>
-    <text x="798" y="496" font-size="17" letter-spacing="2.4" fill="#e0e0e0">OPENCODE BRIDGE · PROVIDERS · OLLAMA</text>
-    <text x="752" y="524" font-size="15" letter-spacing="2" fill="#666666">02</text>
-    <text x="798" y="524" font-size="17" letter-spacing="2.4" fill="#e0e0e0">MCP · REAL AGENT SKILLS · CUSTOM CLI BRIDGES</text>
-    <text x="752" y="552" font-size="15" letter-spacing="2" fill="#666666">03</text>
-    <text x="798" y="552" font-size="17" letter-spacing="2.4" fill="#e0e0e0">FILES · CONPTY TERMINAL · BROWSER — ON THE RIGHT</text>
+  <!-- top label -->
+  <g font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="16" letter-spacing="4" fill="#9c9c9c">
+    <path d="M76 118l2.6 8.4 8.4 2.6-8.4 2.6-2.6 8.4-2.6-8.4-8.4-2.6 8.4-2.6z" fill="#f5f5f5"/>
+    <text x="100" y="135">MENTETIQ</text>
+    <text x="900" y="135" text-anchor="middle" fill="#777777">PROJECTS &amp; TOOLS BY SYNT2X</text>
+    <text x="1728" y="135" text-anchor="end" fill="#cfcfcf">THETA / 3.5</text>
   </g>
 
-  <!-- bottom strip -->
-  <line x1="96" y1="584" x2="1704" y2="584" stroke="#242424"/>
-  <text x="96" y="576" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="14" letter-spacing="3" fill="#8a8a8a">TAURI 2 · WEBVIEW2 · XTERM.JS · 13 LANGUAGES</text>
-  <text x="1704" y="576" text-anchor="end" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="15" letter-spacing="2" fill="#d4d4d4">github.com/Mentetiq/theta</text>
+  <!-- clean theta mark -->
+  <g transform="translate(900 182)">
+    <circle r="27" fill="none" stroke="#f5f5f5" stroke-width="7"/>
+    <rect x="-12" y="-3.5" width="24" height="7" fill="#f5f5f5"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="900" y="344" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="168" font-weight="800" letter-spacing="-5" fill="#f7f7f7">Theta</text>
+  <text x="900" y="400" text-anchor="middle" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="20" letter-spacing="5.5" fill="#b0b0b0">AI CODING AGENT FOR WINDOWS</text>
+
+  <line x1="690" y1="434" x2="1110" y2="434" stroke="#262626" stroke-width="1.5"/>
+
+  <!-- capability line -->
+  <text x="900" y="474" text-anchor="middle" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="15" letter-spacing="3.2" fill="#d0d0d0">RUST · TAURI 2 · WEBVIEW2 · CONPTY · MCP · REAL AGENT SKILLS</text>
+
+  <!-- footer inside frame -->
+  <line x1="72" y1="510" x2="1728" y2="510" stroke="#1e1e1e"/>
+  <g font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="14" letter-spacing="2.6" fill="#7d7d7d">
+    <text x="72" y="540">© 2026 MENTETIQ</text>
+    <text x="900" y="540" text-anchor="middle" fill="#9a9a9a">SMALL TOOLS, VISIBLE RESULTS.</text>
+    <text x="1728" y="540" text-anchor="end" fill="#d4d4d4">github.com/Mentetiq/theta</text>
+  </g>
 </svg>
