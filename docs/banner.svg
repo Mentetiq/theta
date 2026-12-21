@@ -37,12 +37,12 @@
 
   <!-- wordmark -->
   <text x="900" y="336" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="156" font-weight="800" letter-spacing="10" fill="#f7f7f7">THETA</text>
-  <text x="900" y="400" text-anchor="middle" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="20" letter-spacing="5.5" fill="#b0b0b0">AI CODING AGENT FOR WINDOWS</text>
+  <text x="900" y="400" text-anchor="middle" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="20" letter-spacing="5.5" fill="#b0b0b0">AI CODING AGENT FOR WINDOWS · LINUX · MACOS</text>
 
   <line x1="690" y1="434" x2="1110" y2="434" stroke="#262626" stroke-width="1.5"/>
 
   <!-- capability line -->
-  <text x="900" y="474" text-anchor="middle" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="15" letter-spacing="3.2" fill="#d0d0d0">RUST · TAURI 2 · WEBVIEW2 · CONPTY · MCP · REAL AGENT SKILLS</text>
+  <text x="900" y="474" text-anchor="middle" font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace" font-size="15" letter-spacing="3.2" fill="#d0d0d0">RUST · TAURI 2 · WEBVIEW · PTY · MCP · REAL AGENT SKILLS</text>
 
   <!-- footer inside frame -->
   <line x1="72" y1="510" x2="1728" y2="510" stroke="#1e1e1e"/>

@@ -1,41 +1,52 @@
 <div align="center">
-  <img src="docs/banner.png?v=6" alt="Theta — AI coding agent for Windows by Mentetiq" width="100%" />
+  <img src="docs/banner.png?v=6" alt="Theta — AI coding agent for Windows, Linux and macOS by Mentetiq" width="100%" />
 </div>
 
 <p align="center">
-  <a href="https://github.com/Mentetiq/theta/releases/latest"><img src="docs/badges/download.svg?v=2" alt="Download Theta.exe" /></a>
+  <a href="https://github.com/Mentetiq/theta/releases/latest"><img src="docs/badges/download.svg?v=3" alt="Download Theta for Windows, Linux and macOS" /></a>
 </p>
 
 ## 01 / About
 
-**Theta** is a native Windows AI coding agent written in Rust (Tauri 2 + WebView2) and shipped as a single portable `.exe`.
-It reads and edits your project, runs PowerShell commands with approvals, connects to models and tools, and keeps everything you need on the right side of the window — files, changes, editor, interactive terminal and browser.
+**Theta** is a native cross-platform AI coding agent written in Rust (Tauri 2) for **Windows, Linux and macOS**, shipped as a single portable binary that uses the system webview (WebView2 on Windows, WebKitGTK on Linux, WKWebView on macOS).
+It reads and edits your project, runs shell commands with approvals, connects to models and tools, and keeps everything you need on the right side of the window — files, changes, editor, interactive terminal and browser.
 
 Part of the **Mentetiq** ecosystem: small, sharp software that does one job well.
 
 ## 02 / Install
 
-> **TL;DR** — download `Theta.exe`, run it, done. No installer, no Node.js, no Electron, no runtime folders.
+> **TL;DR** — download the build for your OS, run it, done. No installer, no Node.js, no Electron, no runtime folders.
 
 ### Option A — download the ready build
 
-1. Open **[Releases → latest](https://github.com/Mentetiq/theta/releases/latest)** and download **`Theta.exe`** (or grab [`Theta.exe`](Theta.exe) straight from the repository).
-2. Run `Theta.exe`. The app is portable: settings live in `%APPDATA%\Theta`.
-3. If Windows SmartScreen appears: **More info → Run anyway** (the build is not code-signed).
-4. On first launch Theta checks for a running **OpenCode** service and connects automatically. No OpenCode? Open **Settings → Providers**, pick a preset (OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Groq, Mistral, xAI, Ollama…) and paste an API key — or use a local Ollama model for free.
+Open **[Releases → latest](https://github.com/Mentetiq/theta/releases/latest)** and grab the file for your platform:
+
+| Platform | File | Run |
+| :--- | :--- | :--- |
+| Windows (x64) | `Theta.exe` (also in the repo root) | double-click, or `Theta.exe` |
+| Linux (x64) | `Theta-linux-x86_64` | `chmod +x Theta-linux-x86_64 && ./Theta-linux-x86_64` |
+| macOS (Apple Silicon) | `Theta-macos-arm64` | `chmod +x Theta-macos-arm64 && xattr -d com.apple.quarantine Theta-macos-arm64 && ./Theta-macos-arm64` |
+
+The app is portable: settings live in the per-user Theta data folder (`%APPDATA%\Theta` on Windows, `~/.config/Theta` on Linux, `~/Library/Application Support/Theta` on macOS).
+
+- **Windows:** if SmartScreen appears, choose **More info → Run anyway** (the build is not code-signed).
+- **macOS:** the build is not notarized; right-click → **Open** or clear the quarantine flag as shown above.
+- On first launch Theta checks for a running **OpenCode** service and connects automatically. No OpenCode? Open **Settings → Providers**, pick a preset (OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Groq, Mistral, xAI, Ollama…) and paste an API key — or use a local Ollama model for free.
 
 **Requirements**
 
 | | |
 | :--- | :--- |
-| OS | Windows 11 or Windows 10 (x64) |
-| Runtime | WebView2 Runtime — preinstalled on Windows 11 and current Windows 10 (Edge) |
+| OS | Windows 10 / 11 (x64), Linux (x64), macOS 11+ (Apple Silicon) |
+| Runtime | System webview: WebView2 (Windows), WebKitGTK 4.1 (Linux), WKWebView (macOS) |
 | Internet | Needed for cloud models; local Ollama and local bridges work offline |
-| Disk | One `Theta.exe`, ~7 MB |
+| Disk | One portable binary, ~7–10 MB |
 
 ### Option B — build from source
 
-You need Rust (stable, MSVC toolchain) and Windows. Node.js is **not** needed to build the app.
+You need Rust stable. Node.js is **not** needed to build the app.
+
+**Windows** (MSVC toolchain, WebView2 runtime):
 
 ```powershell
 git clone https://github.com/Mentetiq/theta.git
@@ -44,12 +55,33 @@ cargo build --release
 # result: target\release\theta.exe
 ```
 
-Optional checks:
+**Linux** (Ubuntu 22.04 / Debian 12 package names; WebKitGTK 4.1 is required):
 
-```powershell
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential curl wget file
+git clone https://github.com/Mentetiq/theta.git
+cd theta
+cargo build --release
+# result: target/release/theta
+```
+
+**macOS** (Xcode command line tools):
+
+```bash
+xcode-select --install
+git clone https://github.com/Mentetiq/theta.git
+cd theta
+cargo build --release
+# result: target/release/theta
+```
+
+Optional checks (all platforms):
+
+```bash
 cargo test
 cargo clippy --all-targets --all-features -- -D warnings
-cd tests; npm install; npm test   # Playwright + WebView2 CDP end-to-end test
+# Windows-only UI end-to-end test (Playwright + WebView2 CDP):
+cd tests; npm install; npm test
 ```
 
 ## 03 / Quick start
@@ -63,7 +95,7 @@ Right-side workspace and shortcuts:
 | Panel | Shortcut | What it does |
 | :--- | :--- | :--- |
 | Files / Changes / Editor | `Ctrl + Shift + B` | Project tree, unified diffs with revert, CodeMirror editor |
-| Interactive terminal | `Ctrl + Backquote` | Real ConPTY PowerShell in xterm.js, multi-tab, persistent `cd` |
+| Interactive terminal | `Ctrl + Backquote` | Real PTY shell in xterm.js — PowerShell (ConPTY) on Windows, bash/zsh on Linux and macOS; multi-tab, persistent `cd` |
 | Built-in browser | `Ctrl + Shift + E` | Address bar, back/forward/reload, localhost previews, agent browser tools |
 | Settings | `Ctrl + ,` | Interface, languages, themes, chat, skills, servers, providers, bridges |
 | Sidebar | `Ctrl + B` | Conversation history and search |
@@ -88,7 +120,7 @@ Right-side workspace and shortcuts:
 **Agent tools**
 
 - `read_file`, `list_files`, `grep`, `write_file`, `edit_file`
-- `run_command` — PowerShell, timeout, process-tree stop, approvals
+- `run_command` — PowerShell on Windows, bash/sh on Linux and macOS; timeout, process-tree stop, approvals
 - `fetch_url` — bounded HTTP reader with HTML cleanup
 - `load_skill` — reads `SKILL.md` instructions and bundled resources
 - MCP tools (stdio + Streamable HTTP)
@@ -104,7 +136,7 @@ Right-side workspace and shortcuts:
 - Folders with `SKILL.md` (YAML `name`/`description` + Markdown) and `references/`, `scripts/`, `assets/`
 - Discovered in the project, home folders, Theta's folder and custom folders
 - Bundled `rust-qua` preinstalled on first run
-- Search, `@name` mentions, archive on delete (`%APPDATA%\Theta\skills-archive`), one-click reinstall
+- Search, `@name` mentions, archive on delete (in Theta's data folder), one-click reinstall
 
 </td>
 <td valign="top">
@@ -113,7 +145,7 @@ Right-side workspace and shortcuts:
 
 - 13 languages, **English by default**; switch in Settings → Interface → Language
 - 16 colour themes, light/dark/system, accent colours, density and font settings
-- API keys encrypted with Windows DPAPI
+- API keys encrypted at rest: DPAPI on Windows, ChaCha20-Poly1305 with a per-user key on Linux and macOS
 - File tools confined to the workspace; approvals for commands, edits and MCP
 - Queue messages, edit messages, export/import chats as JSON, token telemetry
 
@@ -130,7 +162,7 @@ Right-side workspace and shortcuts:
 ## 06 / Stack
 
 <p align="center">
-  <code>RUST</code> &nbsp;·&nbsp; <code>TAURI 2</code> &nbsp;·&nbsp; <code>WEBVIEW2</code> &nbsp;·&nbsp; <code>XTERM.JS</code> &nbsp;·&nbsp; <code>CONPTY</code> &nbsp;·&nbsp; <code>MCP</code>
+  <code>RUST</code> &nbsp;·&nbsp; <code>TAURI 2</code> &nbsp;·&nbsp; <code>WEBVIEW2 / WEBKITGTK / WKWEBVIEW</code> &nbsp;·&nbsp; <code>XTERM.JS</code> &nbsp;·&nbsp; <code>PTY</code> &nbsp;·&nbsp; <code>MCP</code>
 </p>
 
 ## 07 / Structure
@@ -143,14 +175,14 @@ Theta-Rust/
   src/
     main.rs                   Tauri entry, window, events, cleanup
     api.rs                    window.theta.* IPC dispatcher
-    store.rs                  settings, sessions, providers, skills, bridges, DPAPI
+    store.rs                  settings, sessions, providers, skills, bridges, secret encryption
     agent.rs                  agent loop, approvals, queue, message editing
     llm.rs                    OpenAI/Anthropic/Gemini streaming, bridges, tool-call parser
-    tools.rs                  file tools, grep, fetch_url, PowerShell, path safety
+    tools.rs                  file tools, grep, fetch_url, shell execution, path safety
     mcp.rs                    MCP stdio + Streamable HTTP client and tool cache
     skills.rs                 SKILL.md discovery/parsing, archive and install
     browser.rs                built-in browser window and agent browser tools
-    pty_terminal.rs           ConPTY interactive terminals (multi-tab)
+    pty_terminal.rs           PTY interactive terminals (ConPTY on Windows, POSIX PTY elsewhere)
     custom_bridge.rs          custom CLI bridges (stdin/stdout)
     opencode_bridge.rs        OpenCode service discovery and bridge
     provider_config.rs        opencode.json import, Ollama, model lists
@@ -161,39 +193,52 @@ Theta-Rust/
     i18n-data.js              translations for 13 languages (English default)
     theta-panels.js           right-side terminal and browser panels
     vendor/                   xterm.js + fit addon (MIT)
+  .github/workflows/build.yml CI: fmt, clippy, tests and release builds on Windows, Linux, macOS
   tests/                      e2e (Playwright + WebView2 CDP) and mock servers
   docs/                       banner, badges and screenshots
-  Theta.exe                   ready-to-run release binary
+  Theta.exe                   ready-to-run Windows release binary
 ```
 
 ## 08 / Configuration
 
-| Path | Contents |
-| :--- | :--- |
-| `%APPDATA%\Theta\settings.json` | settings, providers, active model, language, theme, bridges, MCP servers |
-| `%APPDATA%\Theta\sessions\*.json` | chat history and file-change diffs |
-| `%APPDATA%\Theta\skills\` | Theta's own skills (including bundled `rust-qua`) |
-| `%APPDATA%\Theta\skills-archive\` | deleted skills kept for one-click reinstall |
-| `%APPDATA%\Theta\shell-helper.ps1` | PowerShell helper with UTF-8 defaults |
-| `%APPDATA%\Theta\screenshots\` | browser screenshots saved by the agent |
+Theta stores everything in one per-user data folder:
 
-API keys and the OpenCode bridge password are encrypted with Windows DPAPI and never returned to the UI.
+| Platform | Data folder |
+| :--- | :--- |
+| Windows | `%APPDATA%\Theta` |
+| Linux | `~/.config/Theta` (or `$XDG_CONFIG_HOME/Theta`) |
+| macOS | `~/Library/Application Support/Theta` |
+
+| Path (inside the data folder) | Contents |
+| :--- | :--- |
+| `settings.json` | settings, providers, active model, language, theme, bridges, MCP servers |
+| `sessions/*.json` | chat history and file-change diffs |
+| `skills/` | Theta's own skills (including bundled `rust-qua`) |
+| `skills-archive/` | deleted skills kept for one-click reinstall |
+| `shell-helper.ps1` | Windows only: PowerShell helper with UTF-8 defaults |
+| `screenshots/` | browser screenshots saved by the agent |
+| `secret.key` | Linux/macOS only: per-user key for encrypting saved secrets (0600) |
+
+API keys and the OpenCode bridge password are encrypted at rest (DPAPI on Windows, ChaCha20-Poly1305 on Linux and macOS) and never returned to the UI. You can override the data folder with the `THETA_USER_DATA` environment variable.
 
 ## 09 / Verified
 
 - `cargo fmt --check` — clean.
-- `cargo clippy --all-targets --all-features -- -D warnings` — clean.
-- `cargo test` — 21 unit tests (SKILL.md parser, path safety, HTML extraction, tool-call/bridge parsing, MCP SSE/names/schemas, DPAPI key round-trip, export file names).
+- `cargo clippy --all-targets --all-features -- -D warnings` — clean on Windows.
+- `cargo test` — 21 unit tests (SKILL.md parser, path safety, HTML extraction, tool-call/bridge parsing, MCP SSE/names/schemas, secret encryption round-trip, export file names).
+- GitHub Actions **build** workflow — fmt, clippy, tests and release build on `windows-latest`, `ubuntu-22.04` and `macos-latest` (`.github/workflows/build.yml`).
 - `tests/e2e.mjs` on the release binary via WebView2 CDP: provider setup, streaming chat, full tool loop with approvals and reverts, skills (`rust-qua` seeded, search, archive, one-click install, `@` mention, `load_skill` with resource file), languages (`en`/`de`/`ru`/`zh` and persistence), MCP probe/save/call, custom CLI bridge, chat export/import, files/terminal/network, OpenCode bridge, Responses fallback, HTTP 401 card, reasoning, abort, window controls.
 - Interactive terminal checked separately: xterm.js panel renders a real PowerShell prompt, `Write-Output` appears in the terminal, second tab opens, 0 page errors.
 
 ## 10 / Limitations
 
-- Windows only (WebView2, PowerShell, DPAPI, ConPTY).
+- Linux needs WebKitGTK 4.1 at runtime (preinstalled on Ubuntu 22.04+ desktops; on minimal systems install `libwebkit2gtk-4.1-0`). macOS builds target Apple Silicon (`macos-latest`); Intel Macs can build from source.
+- `browser_screenshot` captures the screen region of the browser panel: uses PowerShell on Windows, `screencapture` on macOS (requires Screen Recording permission) and ImageMagick `import` or `gnome-screenshot` on Linux (X11; Wayland compositors may block direct screen capture).
 - The repository ships the compiled React UI in `ui/`; localization and extra panels live in `ui/theta-enhance.js`, `ui/i18n-data.js` and `ui/theta-panels.js`.
 - Non-English translations are machine-assisted; English is the default and manually reviewed.
-- The built-in browser is a borderless WebView2 surface docked over the right-side panel; one browser view at a time. `localhost` previews and external HTTP(S) pages are supported.
-- The legacy workbench terminal tab is line-oriented; the interactive terminal panel is a full ConPTY session.
+- The built-in browser is a borderless system-webview surface (WebView2 / WebKitGTK / WKWebView) docked over the right-side panel; one browser view at a time. `localhost` previews and external HTTP(S) pages are supported.
+- The legacy workbench terminal tab is line-oriented; the interactive terminal panel is a full PTY session (ConPTY on Windows, POSIX PTY on Linux and macOS).
+- The automated Playwright end-to-end suite drives WebView2 on Windows; Linux and macOS are covered by the CI build, clippy and unit-test job.
 
 ## 11 / License
 

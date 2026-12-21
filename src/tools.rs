@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use crate::store;
 use crate::util::{now_ms, truncate_chars};
 use regex::Regex;
