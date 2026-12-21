@@ -1,0 +1,10 @@
+/target/
+/clippy.log
+/clippy2.log
+/build-release.log
+/test.log
+/tests/node_modules/
+/tests/.data/
+/tests/.ui-harness/
+/tests/.harness-shots/
+*.log
