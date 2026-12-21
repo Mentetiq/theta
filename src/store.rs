@@ -119,26 +119,44 @@ fn local_secret_key() -> Option<[u8; 32]> {
     use std::io::Write;
     let dir = std::path::PathBuf::from(crate::util::app_data_dir());
     std::fs::create_dir_all(&dir).ok()?;
+    crate::util::restrict_dir(&dir);
     let file = dir.join("secret.key");
-    if let Ok(bytes) = std::fs::read(&file) {
-        if bytes.len() == 32 {
-            let mut key = [0u8; 32];
-            key.copy_from_slice(&bytes);
-            return Some(key);
-        }
+    let read_existing = || {
+        std::fs::read(&file).ok().and_then(|bytes| {
+            if bytes.len() == 32 {
+                let mut key = [0u8; 32];
+                key.copy_from_slice(&bytes);
+                Some(key)
+            } else {
+                None
+            }
+        })
+    };
+    if let Some(key) = read_existing() {
+        crate::util::restrict_file(&file);
+        return Some(key);
     }
     let mut key = [0u8; 32];
     key[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
     key[16..].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
-    if let Ok(mut f) = std::fs::File::create(&file) {
-        let _ = f.write_all(&key);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600));
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    match opts.open(&file) {
+        Ok(mut f) => {
+            let _ = f.write_all(&key);
+            crate::util::restrict_file(&file);
+            Some(key)
+        }
+        Err(_) => {
+            // Another instance may have created the key between the read and create.
+            read_existing()
         }
     }
-    Some(key)
 }
 
 fn encrypt_local(key: &str) -> Option<String> {
@@ -176,7 +194,8 @@ pub fn encrypt_key(key: &str) -> String {
         if let Some(enc) = dpapi(key.as_bytes(), true) {
             return format!("enc:{}", B64.encode(enc));
         }
-    } else if let Some(enc) = encrypt_local(key) {
+    }
+    if let Some(enc) = encrypt_local(key) {
         return enc;
     }
     format!("b64:{}", B64.encode(key.as_bytes()))
@@ -224,6 +243,32 @@ fn normalize_stored_settings(s: &mut Value) {
     for (k, dv) in defaults.as_object().unwrap() {
         if !obj.contains_key(k) {
             obj.insert(k.clone(), dv.clone());
+        }
+    }
+    // Migrate legacy plaintext secrets into encrypted fields and strip any raw copies.
+    if let Some(providers) = obj.get_mut("providers").and_then(|v| v.as_array_mut()) {
+        for p in providers.iter_mut() {
+            let Some(pobj) = p.as_object_mut() else {
+                continue;
+            };
+            let raw = pobj
+                .remove("apiKey")
+                .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
+                .filter(|s| !s.is_empty());
+            if let Some(raw) = raw {
+                if !pobj.contains_key("apiKeyEnc") {
+                    pobj.insert("apiKeyEnc".to_string(), json!(encrypt_key(&raw)));
+                }
+            }
+        }
+    }
+    let raw_bridge_pw = obj
+        .remove("bridgePassword")
+        .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
+        .filter(|s| !s.is_empty());
+    if let Some(raw) = raw_bridge_pw {
+        if !obj.contains_key("bridgePasswordEnc") {
+            obj.insert("bridgePasswordEnc".to_string(), json!(encrypt_key(&raw)));
         }
     }
     let allowed = |k: &str, list: &[&str], def: &str, obj: &mut Map<String, Value>| {
@@ -442,9 +487,12 @@ pub fn normalize_mcp_server(raw: &Value) -> Option<Value> {
 fn write_json_atomic(file: &Path, data: &Value) -> Result<(), String> {
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        crate::util::restrict_dir(dir);
     }
     let text = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
-    fs::write(file, text).map_err(|e| e.to_string())
+    fs::write(file, text).map_err(|e| e.to_string())?;
+    crate::util::restrict_file(file);
+    Ok(())
 }
 
 pub fn init_store(data_dir: &str) {
@@ -453,6 +501,8 @@ pub fn init_store(data_dir: &str) {
     let settings_file = data_dir.join("settings.json");
     let sessions_dir = data_dir.join("sessions");
     let _ = fs::create_dir_all(&sessions_dir);
+    crate::util::restrict_dir(&data_dir);
+    crate::util::restrict_dir(&sessions_dir);
     let first_run = !settings_file.exists();
     let mut settings = default_settings();
     if !first_run {
@@ -516,14 +566,16 @@ fn save_settings_locked(st: &StoreState) {
 fn provider_public(p: &Value) -> Value {
     let mut out = p.clone();
     if let Some(obj) = out.as_object_mut() {
+        obj.remove("apiKey");
         let key = obj
             .remove("apiKeyEnc")
             .and_then(|v| v.as_str().map(|s| s.to_string()));
         let api_key = decrypt_key(key.as_deref());
         obj.insert("hasKey".to_string(), json!(api_key.is_some()));
         if let Some(k) = api_key.as_deref() {
-            obj.entry("keyHint".to_string())
-                .or_insert_with(|| json!(key_hint(k)));
+            obj.insert("keyHint".to_string(), json!(key_hint(k)));
+        } else {
+            obj.remove("keyHint");
         }
     }
     out
@@ -543,7 +595,9 @@ fn public_settings_base(st: &StoreState) -> Value {
             json!(obj.contains_key("bridgePasswordEnc")),
         );
         obj.remove("bridgePasswordEnc");
+        obj.remove("bridgePassword");
         obj.remove("apiKeyEnc");
+        obj.remove("apiKey");
     }
     pubv
 }
@@ -733,6 +787,7 @@ fn save_provider_locked(st: &mut StoreState, input: &Value) -> Result<Value, Str
         if reqwest::Url::parse(&base_url).is_err() {
             return Err("Base URL должен быть корректным http(s)-адресом.".into());
         }
+        crate::util::validate_api_base_url(&base_url)?;
     }
     let models = sanitize_models(obj_get(input, "models"));
     if models.is_empty() {
@@ -764,7 +819,20 @@ fn save_provider_locked(st: &mut StoreState, input: &Value) -> Result<Value, Str
                 input_id.clone()
             }
         });
-    let mut api_key_enc = existing.as_ref().and_then(|p| p.get("apiKeyEnc").cloned());
+    // Never carry a stored API key over to a different scheme/host/port:
+    // changing the Base URL to another origin must require re-entering the key.
+    let base_origin_changed = existing
+        .as_ref()
+        .map(|p| {
+            let old = p["baseUrl"].as_str().unwrap_or("");
+            !old.is_empty() && !crate::util::same_origin(old, &base_url)
+        })
+        .unwrap_or(false);
+    let mut api_key_enc = if base_origin_changed {
+        None
+    } else {
+        existing.as_ref().and_then(|p| p.get("apiKeyEnc").cloned())
+    };
     let new_key = obj_get(input, "apiKey")
         .as_str()
         .unwrap_or("")
@@ -1585,6 +1653,7 @@ pub fn save_bridge_config(input: &Value) -> Result<Value, String> {
     if let Some(auto) = input.get("autoConnect").and_then(|v| v.as_bool()) {
         st.settings["bridgeAutoConnect"] = json!(auto);
     }
+    let mut url_origin_changed = false;
     if let Some(url_raw) = input.get("url").and_then(|v| v.as_str()) {
         let url = url_raw.trim().trim_end_matches('/').to_string();
         if !url.is_empty() {
@@ -1595,17 +1664,39 @@ pub fn save_bridge_config(input: &Value) -> Result<Value, String> {
             }
             reqwest::Url::parse(&url)
                 .map_err(|_| "Адрес сервиса OpenCode указан неверно.".to_string())?;
+            crate::util::validate_api_base_url(&url)?;
+        }
+        let old_url = st.settings["bridgeUrl"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
+        if !url.is_empty()
+            && old_url != url
+            && (old_url.is_empty() || !crate::util::same_origin(&old_url, &url))
+        {
+            url_origin_changed = true;
         }
         st.settings["bridgeUrl"] = json!(url);
     }
+    let mut password_handled = false;
     if input.get("clearPassword").and_then(|v| v.as_bool()) == Some(true) {
         if let Some(obj) = st.settings.as_object_mut() {
             obj.remove("bridgePasswordEnc");
         }
+        password_handled = true;
     }
     if let Some(pw) = input.get("password").and_then(|v| v.as_str()) {
         if !pw.trim().is_empty() {
             st.settings["bridgePasswordEnc"] = json!(encrypt_key(pw.trim()));
+            password_handled = true;
+        }
+    }
+    // A password stored for one service must not be sent to a different origin.
+    if !password_handled && url_origin_changed {
+        if let Some(obj) = st.settings.as_object_mut() {
+            obj.remove("bridgePasswordEnc");
         }
     }
     save_settings_locked(&st);

@@ -125,17 +125,32 @@ fn sanitize_attachments(raw: Option<&Value>) -> Option<Vec<Value>> {
             .and_then(|v| v.as_str())
             .map(|s| s.trim())
             .filter(|s| !s.is_empty());
-        if let Some(p) = path {
-            let mut att = json!({ "path": p });
-            if let Some(sz) = item
-                .get("size")
-                .and_then(|v| v.as_f64())
-                .filter(|s| *s >= 0.0)
+        // Imported chats may be untrusted: accept only plain workspace-relative paths.
+        let Some(p) = path.and_then(|p| {
+            let clean = p.replace('\\', "/");
+            if clean == "."
+                || clean.starts_with('/')
+                || clean.contains(':')
+                || clean
+                    .split('/')
+                    .any(|seg| seg.is_empty() || seg == "." || seg == "..")
             {
-                att["size"] = json!(sz.round() as i64);
+                None
+            } else {
+                Some(clean)
             }
-            out.push(att);
+        }) else {
+            continue;
+        };
+        let mut att = json!({ "path": p });
+        if let Some(sz) = item
+            .get("size")
+            .and_then(|v| v.as_f64())
+            .filter(|s| *s >= 0.0)
+        {
+            att["size"] = json!(sz.round() as i64);
         }
+        out.push(att);
     }
     if out.is_empty() {
         None
@@ -377,16 +392,9 @@ fn normalize_imported_session(
         "Импортированная сессия".into()
     };
     let title = title.chars().take(80).collect::<String>();
-    let raw_workspace = raw
-        .get("workspace")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .trim();
-    let workspace = if !raw_workspace.is_empty() && std::path::Path::new(raw_workspace).is_dir() {
-        raw_workspace.to_string()
-    } else {
-        fallback_workspace.to_string()
-    };
+    // Never let an imported chat point the session at an arbitrary directory on disk;
+    // open it in the current workspace instead.
+    let workspace = fallback_workspace.to_string();
     let created_at = raw
         .get("createdAt")
         .and_then(|v| v.as_i64())

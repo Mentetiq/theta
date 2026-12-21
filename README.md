@@ -225,7 +225,7 @@ API keys and the OpenCode bridge password are encrypted at rest (DPAPI on Window
 
 - `cargo fmt --check` — clean.
 - `cargo clippy --all-targets --all-features -- -D warnings` — clean on Windows.
-- `cargo test` — 21 unit tests (SKILL.md parser, path safety, HTML extraction, tool-call/bridge parsing, MCP SSE/names/schemas, secret encryption round-trip, export file names).
+- `cargo test` — 24 unit tests (SKILL.md parser, path safety, HTML extraction, tool-call/bridge parsing, MCP SSE/names/schemas, secret encryption round-trip, secret redaction, URL-origin checks, link-local/metadata blocking, export file names).
 - GitHub Actions **build** workflow — fmt, clippy, tests and release build on `windows-latest`, `ubuntu-22.04` and `macos-latest` (`.github/workflows/build.yml`).
 - `tests/e2e.mjs` on the release binary via WebView2 CDP: provider setup, streaming chat, full tool loop with approvals and reverts, skills (`rust-qua` seeded, search, archive, one-click install, `@` mention, `load_skill` with resource file), languages (`en`/`de`/`ru`/`zh` and persistence), MCP probe/save/call, custom CLI bridge, chat export/import, files/terminal/network, OpenCode bridge, Responses fallback, HTTP 401 card, reasoning, abort, window controls.
 - Interactive terminal checked separately: xterm.js panel renders a real PowerShell prompt, `Write-Output` appears in the terminal, second tab opens, 0 page errors.

@@ -76,7 +76,20 @@ pub async fn resolve_service(force: bool) -> Option<BridgeService> {
     let client = http_client(4);
 
     if let Some(url) = &override_url {
-        if let Some(pw) = &preferred_pw {
+        // A custom service URL may only receive the password saved for it (or the
+        // local OpenCode password when the override points at the very same origin).
+        let pw = override_pw.clone().or_else(|| {
+            let same_origin = state_url
+                .as_deref()
+                .map(|state| crate::util::same_origin(state, url))
+                .unwrap_or(false);
+            if same_origin {
+                state_pw.clone().or(cfg_pw.clone())
+            } else {
+                None
+            }
+        });
+        if let Some(pw) = &pw {
             if let Ok(res) = client
                 .get(format!("{url}/api/info"))
                 .basic_auth("opencode", Some(pw))

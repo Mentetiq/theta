@@ -621,7 +621,7 @@ pub async fn auto_hydrate_providers() -> (Value, Value) {
 // ---------------------------------------------------------------------------
 // Fetch models from providers
 
-pub fn extract_api_error(status: u16, body: &str) -> String {
+pub fn extract_api_error(status: u16, body: &str, secret: &str) -> String {
     let mut detail = String::new();
     if let Ok(json) = serde_json::from_str::<Value>(body) {
         let err = json.get("error");
@@ -641,6 +641,7 @@ pub fn extract_api_error(status: u16, body: &str) -> String {
     } else if !body.trim().is_empty() {
         detail = body.trim().chars().take(300).collect();
     }
+    let detail = crate::util::redact_secrets(&detail, &[secret]);
     let hint = match status {
         401 => " Похоже, API-ключ неверный или истёк — проверьте его в настройках провайдера.",
         402 => " На балансе провайдера недостаточно средств.",
@@ -696,7 +697,7 @@ async fn fetch_openai_models(base_url: &str, api_key: &str) -> Result<Vec<Value>
     let status = res.status().as_u16();
     let text = res.text().await.unwrap_or_default();
     if status >= 400 {
-        return Err(extract_api_error(status, &text));
+        return Err(extract_api_error(status, &text, api_key));
     }
     let json: Value =
         serde_json::from_str(&text).map_err(|_| "Сервер вернул некорректный JSON.".to_string())?;
@@ -812,7 +813,7 @@ async fn fetch_anthropic_models(base_url: &str, api_key: &str) -> Result<Vec<Val
         let status = res.status().as_u16();
         let text = res.text().await.unwrap_or_default();
         if status >= 400 {
-            return Err(extract_api_error(status, &text));
+            return Err(extract_api_error(status, &text, api_key));
         }
         let json: Value = serde_json::from_str(&text)
             .map_err(|_| "Сервер вернул некорректный JSON.".to_string())?;
@@ -885,7 +886,7 @@ async fn fetch_google_models(base_url: &str, api_key: &str) -> Result<Vec<Value>
         let status = res.status().as_u16();
         let text = res.text().await.unwrap_or_default();
         if status >= 400 {
-            return Err(extract_api_error(status, &text));
+            return Err(extract_api_error(status, &text, api_key));
         }
         let json: Value = serde_json::from_str(&text)
             .map_err(|_| "Сервер вернул некорректный JSON.".to_string())?;
@@ -964,12 +965,23 @@ pub async fn fetch_provider_models(input: &Value) -> Result<Value, String> {
         }
         return Ok(json!({ "models": models }));
     }
+    let stored_provider = input
+        .get("providerId")
+        .and_then(|v| v.as_str())
+        .and_then(store::get_runtime_provider);
     let mut base_url = input
         .get("baseUrl")
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .trim()
         .to_string();
+    if base_url.is_empty() {
+        if let Some(stored) = &stored_provider {
+            if let Some(u) = stored["baseUrl"].as_str().filter(|s| !s.trim().is_empty()) {
+                base_url = u.trim().to_string();
+            }
+        }
+    }
     if base_url.is_empty() {
         base_url = store::default_base_url(kind);
     }
@@ -982,6 +994,7 @@ pub async fn fetch_provider_models(input: &Value) -> Result<Value, String> {
                 .into(),
         );
     }
+    crate::util::validate_api_base_url(&base_url)?;
     let mut api_key = input
         .get("apiKey")
         .and_then(|v| v.as_str())
@@ -989,13 +1002,14 @@ pub async fn fetch_provider_models(input: &Value) -> Result<Value, String> {
         .trim()
         .to_string();
     if api_key.is_empty() {
-        if let Some(pid) = input.get("providerId").and_then(|v| v.as_str()) {
-            if let Some(rt) = store::get_runtime_provider(pid) {
-                api_key = rt
-                    .get("apiKey")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string();
+        if let Some(rt) = &stored_provider {
+            let stored_key = rt.get("apiKey").and_then(|v| v.as_str()).unwrap_or("");
+            if !stored_key.is_empty() {
+                let stored_base = rt.get("baseUrl").and_then(|v| v.as_str()).unwrap_or("");
+                if !stored_base.is_empty() && !crate::util::same_origin(&base_url, stored_base) {
+                    return Err("Base URL указывает на другой адрес. Введите API-ключ заново, чтобы не отправлять сохранённый ключ на новый адрес.".into());
+                }
+                api_key = stored_key.to_string();
             }
         }
     }

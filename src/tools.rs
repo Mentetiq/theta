@@ -783,6 +783,71 @@ pub fn strip_html(html: &str) -> (String, String) {
     (title, cleaned)
 }
 
+pub fn ip_is_blocked(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_multicast()
+                || v4.is_broadcast()
+                || o == [100, 100, 100, 200]
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return ip_is_blocked(IpAddr::V4(v4));
+            }
+            let seg = v6.segments();
+            (seg[0] & 0xffc0) == 0xfe80
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || v6 == std::net::Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254)
+        }
+    }
+}
+
+pub fn blocked_fetch_hostname(host: &str) -> bool {
+    let h = host.trim_end_matches('.').to_ascii_lowercase();
+    matches!(
+        h.as_str(),
+        "metadata.google.internal" | "metadata.goog" | "metadata" | "instance-data"
+    ) || h.ends_with(".metadata.google.internal")
+}
+
+/// Block cloud metadata / link-local targets while still allowing normal
+/// localhost and LAN preview URLs that Theta uses for development.
+async fn validate_fetch_url(url: &reqwest::Url) -> Result<(), String> {
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("URL должен начинаться с http:// или https://.".into());
+    }
+    let raw_host = url
+        .host_str()
+        .ok_or_else(|| "В URL не указан адрес.".to_string())?;
+    let host = raw_host.trim_start_matches('[').trim_end_matches(']');
+    if blocked_fetch_hostname(host) {
+        return Err("Доступ к служебным metadata-адресам запрещён.".into());
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        if ip_is_blocked(ip) {
+            return Err("Доступ к link-local/metadata-адресам запрещён.".into());
+        }
+        return Ok(());
+    }
+    let port = url.port_or_known_default().unwrap_or(80);
+    if let Ok(addrs) = tokio::net::lookup_host((host, port)).await {
+        for addr in addrs {
+            if ip_is_blocked(addr.ip()) {
+                return Err(
+                    "Адрес перенаправляет на link-local/metadata-сеть — запрос заблокирован."
+                        .into(),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 async fn tool_fetch_url(args: &Value, abort_rx: &watch::Receiver<bool>) -> ToolExecution {
     let url = args
         .get("url")
@@ -806,30 +871,80 @@ async fn tool_fetch_url(args: &Value, abort_rx: &watch::Receiver<bool>) -> ToolE
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(25))
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Theta/3.5")
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .unwrap_or_default();
-    let mut req = if method == "POST" {
-        client.post(&url)
-    } else {
-        client.get(&url)
+    let parsed = match reqwest::Url::parse(&url) {
+        Ok(u) => u,
+        Err(_) => return ToolExecution::err("Некорректный URL."),
     };
-    if method == "POST" && !body.is_empty() {
-        if serde_json::from_str::<Value>(&body).is_ok() {
-            req = req.header("Content-Type", "application/json").body(body);
-        } else {
-            req = req
-                .header("Content-Type", "text/plain; charset=utf-8")
-                .body(body);
-        }
+    if let Err(e) = validate_fetch_url(&parsed).await {
+        return ToolExecution::err(e);
     }
+    let mut current_url = parsed;
+    let mut current_method = method;
+    let mut current_body = body;
+    let mut redirects = 0usize;
     let mut abort_watch = abort_rx.clone();
-    let res = tokio::select! {
-        _ = abort_watch.changed() => return ToolExecution::err("Запрос отменён."),
-        r = req.send() => r,
-    };
-    let res = match res {
-        Ok(r) => r,
-        Err(e) => return ToolExecution::err(format!("Не удалось загрузить {url}: {e}")),
+    let res = loop {
+        if *abort_rx.borrow() {
+            return ToolExecution::err("Запрос отменён.");
+        }
+        let req = if current_method == "POST" {
+            let mut r = client.post(current_url.clone());
+            if !current_body.is_empty() {
+                if serde_json::from_str::<Value>(&current_body).is_ok() {
+                    r = r
+                        .header("Content-Type", "application/json")
+                        .body(current_body.clone());
+                } else {
+                    r = r
+                        .header("Content-Type", "text/plain; charset=utf-8")
+                        .body(current_body.clone());
+                }
+            }
+            r
+        } else {
+            client.get(current_url.clone())
+        };
+        let sent = tokio::select! {
+            _ = abort_watch.changed() => return ToolExecution::err("Запрос отменён."),
+            r = req.send() => r,
+        };
+        let res = match sent {
+            Ok(r) => r,
+            Err(e) => {
+                let msg = crate::util::redact_secrets(
+                    &format!("Не удалось загрузить {}: {e}", current_url),
+                    &[],
+                );
+                return ToolExecution::err(msg);
+            }
+        };
+        let status = res.status();
+        if status.is_redirection() {
+            if let Some(loc) = res.headers().get("location").and_then(|v| v.to_str().ok()) {
+                redirects += 1;
+                if redirects > 8 {
+                    return ToolExecution::err("Слишком много перенаправлений.");
+                }
+                let next = match current_url.join(loc) {
+                    Ok(u) => u,
+                    Err(_) => return ToolExecution::err("Некорректный адрес перенаправления."),
+                };
+                if let Err(e) = validate_fetch_url(&next).await {
+                    return ToolExecution::err(format!("Перенаправление заблокировано: {e}"));
+                }
+                let code = status.as_u16();
+                if code == 303 || ((code == 301 || code == 302) && current_method == "POST") {
+                    current_method = "GET".to_string();
+                    current_body.clear();
+                }
+                current_url = next;
+                continue;
+            }
+        }
+        break res;
     };
     let status = res.status();
     let final_url = res.url().to_string();
@@ -1329,6 +1444,19 @@ mod tests {
             normalize_rel("C:/Windows/win.ini").unwrap(),
             "C:/Windows/win.ini"
         );
+    }
+
+    #[test]
+    fn blocks_link_local_and_metadata_targets() {
+        assert!(ip_is_blocked("169.254.169.254".parse().unwrap()));
+        assert!(ip_is_blocked("fe80::1".parse().unwrap()));
+        assert!(ip_is_blocked("::ffff:169.254.169.254".parse().unwrap()));
+        assert!(ip_is_blocked("fd00:ec2::254".parse().unwrap()));
+        assert!(!ip_is_blocked("127.0.0.1".parse().unwrap()));
+        assert!(!ip_is_blocked("93.184.216.34".parse().unwrap()));
+        assert!(blocked_fetch_hostname("metadata.google.internal"));
+        assert!(blocked_fetch_hostname("metadata.google.internal."));
+        assert!(!blocked_fetch_hostname("example.com"));
     }
 
     #[test]

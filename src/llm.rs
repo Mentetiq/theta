@@ -97,7 +97,7 @@ fn client(timeout_secs: u64) -> reqwest::Client {
         .unwrap_or_default()
 }
 
-fn api_error(status: u16, body: &str) -> String {
+fn api_error(status: u16, body: &str, secret: &str) -> String {
     let detail = if let Ok(json) = serde_json::from_str::<Value>(body) {
         let err = json.get("error");
         if let Some(s) = err.and_then(|e| e.as_str()) {
@@ -117,6 +117,7 @@ fn api_error(status: u16, body: &str) -> String {
     } else {
         body.trim().chars().take(400).collect()
     };
+    let detail = crate::util::redact_secrets(&detail, &[secret]);
     if detail.is_empty() {
         format!("HTTP {status}")
     } else {
@@ -319,7 +320,10 @@ async fn stream_openai_chat(
         Ok(r) => r,
         Err(e) => {
             return Err((
-                format!("Не удалось подключиться к провайдеру: {e}"),
+                crate::util::redact_secrets(
+                    &format!("Не удалось подключиться к провайдеру: {e}"),
+                    &[api_key],
+                ),
                 0,
                 String::new(),
             ))
@@ -328,7 +332,7 @@ async fn stream_openai_chat(
     let status = res.status().as_u16();
     if status >= 400 {
         let text = res.text().await.unwrap_or_default();
-        return Err((api_error(status, &text), status, text));
+        return Err((api_error(status, &text, api_key), status, text));
     }
     let ct = res
         .headers()
@@ -354,7 +358,7 @@ async fn stream_openai_chat(
             )
         })?;
         if v.get("error").is_some() {
-            return Err((api_error(status, &text), status, text));
+            return Err((api_error(status, &text, api_key), status, text));
         }
         if let Some(msg) = v["choices"][0]["message"].as_object() {
             if let Some(c) = msg.get("content").and_then(|x| x.as_str()) {
@@ -478,7 +482,11 @@ async fn stream_openai_chat(
             if e == "__ABORTED__" || *abort.borrow() {
                 return Err(("__ABORTED__".into(), 0, String::new()));
             }
-            return Err((e, status, String::new()));
+            return Err((
+                crate::util::redact_secrets(&e, &[api_key]),
+                status,
+                String::new(),
+            ));
         }
     }
     let tool_calls: Vec<ToolCallOut> = calls
@@ -584,7 +592,10 @@ async fn stream_openai_responses(
         Ok(r) => r,
         Err(e) => {
             return Err((
-                format!("Не удалось подключиться к провайдеру: {e}"),
+                crate::util::redact_secrets(
+                    &format!("Не удалось подключиться к провайдеру: {e}"),
+                    &[api_key],
+                ),
                 0,
                 String::new(),
             ))
@@ -593,7 +604,7 @@ async fn stream_openai_responses(
     let status = res.status().as_u16();
     if status >= 400 {
         let text = res.text().await.unwrap_or_default();
-        return Err((api_error(status, &text), status, text));
+        return Err((api_error(status, &text, api_key), status, text));
     }
     let mut content = String::new();
     let mut reasoning = String::new();
@@ -617,7 +628,7 @@ async fn stream_openai_responses(
             )
         })?;
         if v.get("error").is_some() {
-            return Err((api_error(status, &text), status, text));
+            return Err((api_error(status, &text, api_key), status, text));
         }
         collect_responses_output(&v, &mut content, &mut tool_calls, &mut usage);
         finish_reason = v
@@ -727,7 +738,11 @@ async fn stream_openai_responses(
             if e == "__ABORTED__" || *abort.borrow() {
                 return Err(("__ABORTED__".into(), 0, String::new()));
             }
-            return Err((e, status, String::new()));
+            return Err((
+                crate::util::redact_secrets(&e, &[api_key]),
+                status,
+                String::new(),
+            ));
         }
     }
     Ok(StreamResult {
@@ -927,11 +942,16 @@ async fn stream_anthropic(
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("Не удалось подключиться к Anthropic: {e}"))?;
+        .map_err(|e| {
+            crate::util::redact_secrets(
+                &format!("Не удалось подключиться к Anthropic: {e}"),
+                &[api_key],
+            )
+        })?;
     let status = res.status().as_u16();
     if status >= 400 {
         let text = res.text().await.unwrap_or_default();
-        return Err(api_error(status, &text));
+        return Err(api_error(status, &text, api_key));
     }
     let mut content = String::new();
     let mut reasoning = String::new();
@@ -1069,7 +1089,7 @@ async fn stream_anthropic(
         if e == "__ABORTED__" || *abort.borrow() {
             return Err("__ABORTED__".into());
         }
-        return Err(e);
+        return Err(crate::util::redact_secrets(&e, &[api_key]));
     }
     let mut tool_calls: Vec<ToolCallOut> = Vec::new();
     for (idx, (ty, name, id, args)) in blocks {
@@ -1194,11 +1214,16 @@ async fn stream_gemini(
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("Не удалось подключиться к Google Gemini: {e}"))?;
+        .map_err(|e| {
+            crate::util::redact_secrets(
+                &format!("Не удалось подключиться к Google Gemini: {e}"),
+                &[api_key],
+            )
+        })?;
     let status = res.status().as_u16();
     if status >= 400 {
         let text = res.text().await.unwrap_or_default();
-        return Err(api_error(status, &text));
+        return Err(api_error(status, &text, api_key));
     }
     let mut content = String::new();
     let mut reasoning = String::new();
@@ -1268,7 +1293,7 @@ async fn stream_gemini(
         if e == "__ABORTED__" || *abort.borrow() {
             return Err("__ABORTED__".into());
         }
-        return Err(e);
+        return Err(crate::util::redact_secrets(&e, &[api_key]));
     }
     Ok(StreamResult {
         content,

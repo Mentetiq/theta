@@ -80,6 +80,19 @@ pub fn normalize_url(input: &str) -> Result<String, String> {
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err("Поддерживаются только http:// и https:// адреса.".into());
     }
+    let host = parsed
+        .host_str()
+        .unwrap_or("")
+        .trim_start_matches('[')
+        .trim_end_matches(']');
+    if crate::tools::blocked_fetch_hostname(host)
+        || host
+            .parse::<std::net::IpAddr>()
+            .map(crate::tools::ip_is_blocked)
+            .unwrap_or(false)
+    {
+        return Err("Доступ к служебным metadata-адресам запрещён.".into());
+    }
     Ok(parsed.to_string())
 }
 
