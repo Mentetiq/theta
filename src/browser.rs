@@ -632,7 +632,7 @@ async fn tool_screenshot() -> (String, bool) {
             ])
             .output()
             .await;
-        return match output {
+        match output {
             Ok(out) if out.status.success() && file.is_file() => {
                 (format!("Browser screenshot saved: {path_str}"), false)
             }
@@ -648,7 +648,7 @@ async fn tool_screenshot() -> (String, bool) {
                 true,
             ),
             Err(e) => (format!("Screenshot failed: {e}"), true),
-        };
+        }
     }
     #[cfg(target_os = "macos")]
     {
@@ -657,7 +657,7 @@ async fn tool_screenshot() -> (String, bool) {
             .args(["-x", &rect, &path_str])
             .output()
             .await;
-        return match output {
+        match output {
             Ok(out) if out.status.success() && file.is_file() => {
                 (format!("Browser screenshot saved: {path_str}"), false)
             }
@@ -673,7 +673,7 @@ async fn tool_screenshot() -> (String, bool) {
                 true,
             ),
             Err(e) => (format!("Screenshot failed: {e}"), true),
-        };
+        }
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
@@ -682,36 +682,36 @@ async fn tool_screenshot() -> (String, bool) {
             .args(["-window", "root", "-crop", &crop, &path_str])
             .output()
             .await;
-        let ok = matches!(&attempt, Ok(out) if out.status.success() && file.is_file());
-        if ok {
-            return (format!("Browser screenshot saved: {path_str}"), false);
-        }
-        let fallback = tokio::process::Command::new("gnome-screenshot")
-            .args(["-f", &path_str])
-            .output()
-            .await;
-        return match fallback {
-            Ok(out) if out.status.success() && file.is_file() => {
-                (format!("Browser screenshot saved: {path_str}"), false)
+        if matches!(&attempt, Ok(out) if out.status.success() && file.is_file()) {
+            (format!("Browser screenshot saved: {path_str}"), false)
+        } else {
+            let fallback = tokio::process::Command::new("gnome-screenshot")
+                .args(["-f", &path_str])
+                .output()
+                .await;
+            match fallback {
+                Ok(out) if out.status.success() && file.is_file() => {
+                    (format!("Browser screenshot saved: {path_str}"), false)
+                }
+                Ok(out) => (
+                    format!(
+                        "Screenshot failed (install ImageMagick 'import' or gnome-screenshot): {}",
+                        String::from_utf8_lossy(&out.stderr)
+                            .trim()
+                            .chars()
+                            .take(300)
+                            .collect::<String>()
+                    ),
+                    true,
+                ),
+                Err(e) => (
+                    format!(
+                        "Screenshot failed (install ImageMagick 'import' or gnome-screenshot): {e}"
+                    ),
+                    true,
+                ),
             }
-            Ok(out) => (
-                format!(
-                    "Screenshot failed (install ImageMagick 'import' or gnome-screenshot): {}",
-                    String::from_utf8_lossy(&out.stderr)
-                        .trim()
-                        .chars()
-                        .take(300)
-                        .collect::<String>()
-                ),
-                true,
-            ),
-            Err(e) => (
-                format!(
-                    "Screenshot failed (install ImageMagick 'import' or gnome-screenshot): {e}"
-                ),
-                true,
-            ),
-        };
+        }
     }
     #[cfg(not(any(unix, target_os = "windows")))]
     {

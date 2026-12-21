@@ -3,8 +3,14 @@ use crate::util::now_ms;
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
-fn powershell_quote(s: &str) -> String {
+#[cfg(windows)]
+fn platform_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "''"))
+}
+
+#[cfg(not(windows))]
+fn platform_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
 }
 
 /// Run a custom CLI bridge command. The prompt goes to stdin by default, or is
@@ -21,7 +27,7 @@ pub async fn run_bridge_command(
     }
     let has_placeholder = command.contains("{prompt}");
     let final_cmd = if has_placeholder {
-        command.replace("{prompt}", &powershell_quote(prompt))
+        command.replace("{prompt}", &platform_quote(prompt))
     } else {
         command.to_string()
     };

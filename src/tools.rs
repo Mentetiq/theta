@@ -1006,6 +1006,7 @@ pub fn tool_load_skill(args: &Value, skills: &[Value]) -> ToolExecution {
 // ---------------------------------------------------------------------------
 // Shell execution
 
+#[cfg(windows)]
 pub fn shell_helper_path() -> PathBuf {
     PathBuf::from(store::data_dir()).join("shell-helper.ps1")
 }
@@ -1048,11 +1049,6 @@ exit 0
 "#;
     fs::write(&file, script).map_err(|e| e.to_string())?;
     Ok(file)
-}
-
-#[cfg(not(windows))]
-pub fn ensure_shell_helper() -> Result<PathBuf, String> {
-    Ok(PathBuf::new())
 }
 
 pub async fn kill_process_tree(pid: u32) {
