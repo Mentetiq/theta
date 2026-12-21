@@ -25,6 +25,14 @@ pub fn app_data_dir() -> String {
             return v.trim().to_string();
         }
     }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let portable = dir.join("Theta-data");
+            if portable.join(".portable").is_file() {
+                return portable.to_string_lossy().to_string();
+            }
+        }
+    }
     #[cfg(target_os = "windows")]
     {
         let base = std::env::var("APPDATA").unwrap_or_else(|_| home_dir());

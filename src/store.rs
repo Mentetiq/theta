@@ -56,9 +56,74 @@ pub fn default_settings() -> Value {
         "hiddenSkills": [],
         "customBridges": [],
         "mcpServers": [],
+        "projects": [],
         "bridgeAutoConnect": true,
         "bridgeUrl": ""
     })
+}
+
+fn normalize_color(value: &str) -> String {
+    let c = value.trim();
+    if c.len() == 7 && c.starts_with('#') && c.chars().skip(1).all(|ch| ch.is_ascii_hexdigit()) {
+        c.to_ascii_lowercase()
+    } else {
+        String::new()
+    }
+}
+
+fn normalize_project_icon(value: &str) -> String {
+    let icon = value.trim();
+    if icon.len() > 220_000 {
+        return String::new();
+    }
+    let lower = icon.to_ascii_lowercase();
+    let allowed_prefix = [
+        "data:image/png;base64,",
+        "data:image/jpeg;base64,",
+        "data:image/jpg;base64,",
+        "data:image/webp;base64,",
+        "data:image/gif;base64,",
+    ]
+    .iter()
+    .any(|p| lower.starts_with(p));
+    if allowed_prefix && icon.chars().all(|ch| ch.is_ascii_graphic() || ch == ' ') {
+        icon.to_string()
+    } else {
+        String::new()
+    }
+}
+
+pub fn normalize_projects(raw: &Value) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let Some(arr) = raw.as_array() else {
+        return out;
+    };
+    for item in arr {
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let path = obj
+            .get("path")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim();
+        if path.is_empty() || path.len() > 1024 || out.iter().any(|p| p["path"] == path) {
+            continue;
+        }
+        let name = collapse_ws(obj.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+        let color = normalize_color(obj.get("color").and_then(|v| v.as_str()).unwrap_or(""));
+        let icon = normalize_project_icon(obj.get("icon").and_then(|v| v.as_str()).unwrap_or(""));
+        out.push(json!({
+            "path": path,
+            "name": truncate_chars(&name, 60),
+            "color": color,
+            "icon": icon,
+        }));
+        if out.len() >= 64 {
+            break;
+        }
+    }
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -383,6 +448,8 @@ fn normalize_stored_settings(s: &mut Value) {
         })
         .unwrap_or_default();
     obj.insert("customSkillDirs".to_string(), json!(dirs));
+    let projects = normalize_projects(obj.get("projects").unwrap_or(&Value::Null));
+    obj.insert("projects".to_string(), Value::Array(projects));
     let hidden: Vec<String> = obj
         .get("hiddenSkills")
         .and_then(|v| v.as_array())
@@ -1148,6 +1215,9 @@ pub fn update_settings(patch: &Value) -> Value {
         }
         out.truncate(12);
         st.settings["recentWorkspaces"] = json!(out);
+    }
+    if patch.get("projects").is_some() {
+        st.settings["projects"] = Value::Array(normalize_projects(&patch["projects"]));
     }
     save_settings_locked(&st);
     public_settings_from(&st)
@@ -2111,5 +2181,25 @@ mod tests {
             Some("sk-test-secret-12345")
         );
         assert_eq!(decrypt_key(None), None);
+    }
+
+    #[test]
+    fn normalizes_projects_safely() {
+        let out = normalize_projects(&json!([
+            { "path": "  C:/work/app  ", "name": "  My   App ", "color": "#FF8800", "icon": "data:image/png;base64,AAAA" },
+            { "path": "C:/work/app", "name": "duplicate" },
+            { "path": "", "name": "empty path" },
+            { "path": "C:/work/bad", "name": "Bad icon", "color": "red", "icon": "javascript:alert(1)" }
+        ]));
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0]["path"], "C:/work/app");
+        assert_eq!(out[0]["name"], "My App");
+        assert_eq!(out[0]["color"], "#ff8800");
+        assert!(out[0]["icon"]
+            .as_str()
+            .unwrap()
+            .starts_with("data:image/png"));
+        assert_eq!(out[1]["color"], "");
+        assert_eq!(out[1]["icon"], "");
     }
 }

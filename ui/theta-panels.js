@@ -37,39 +37,74 @@
     return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[kind] || '') + '</svg>';
   }
 
+  function tr(s) {
+    try { return window.__thetaT ? window.__thetaT(s) : s; } catch (e) { return s; }
+  }
+
+  function setSideVars() {
+    var tb = document.querySelector('.titlebar');
+    var h = tb ? Math.round(tb.getBoundingClientRect().height) : 46;
+    document.documentElement.style.setProperty('--theta-titlebar-h', (h || 46) + 'px');
+    var w = Math.max(380, Math.min(620, Math.round(window.innerWidth * 0.44)));
+    document.documentElement.style.setProperty('--theta-side-w', w + 'px');
+  }
+
+  function syncSideTabs() {
+    var active = browserOpen ? 'browser' : terminalOpen ? 'terminal' : '';
+    var tabs = document.querySelectorAll('.theta-side-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var own = tabs[i].getAttribute('data-side-tab');
+      tabs[i].classList.toggle('active', own === active);
+    }
+  }
+
+  function updateSideLayout() {
+    setSideVars();
+    document.body.classList.toggle('theta-side-open', browserOpen || terminalOpen);
+    syncSideTabs();
+  }
+
   function addStyles() {
     if (document.getElementById('theta-panels-style')) return;
     var st = document.createElement('style');
     st.id = 'theta-panels-style';
     st.textContent = [
-      '.theta-browser-panel{position:fixed;top:52px;right:16px;bottom:84px;width:min(720px,52vw);z-index:9000;display:none;flex-direction:column;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden}',
-      '.theta-browser-panel.open{display:flex}',
-      '.theta-browser-bar{display:flex;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid var(--border);background:var(--bg-elev);flex:0 0 auto}',
-      '.theta-browser-nav{display:flex;align-items:center;gap:3px}',
-      '.theta-browser-btn{width:30px;height:30px;display:grid;place-items:center;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-2);cursor:pointer}',
+      ':root{--theta-side-w:520px}',
+      'body.theta-side-open .workspace-main{margin-right:var(--theta-side-w)}',
+      '.theta-side-pane{position:fixed;top:var(--theta-titlebar-h,46px);right:0;bottom:0;width:var(--theta-side-w);z-index:9000;display:none;flex-direction:column;border-left:1px solid var(--border);background:var(--bg);overflow:hidden}',
+      '.theta-side-pane.open{display:flex}',
+      '.theta-side-tabs{flex:0 0 40px;height:40px;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--border);background:var(--bg-elev)}',
+      '.theta-side-tab{height:28px;padding:0 9px;display:inline-flex;align-items:center;gap:6px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-3);font-size:12px;font-family:var(--font-ui);cursor:pointer;white-space:nowrap}',
+      '.theta-side-tab:hover{background:var(--surface-2);color:var(--text-2)}',
+      '.theta-side-tab.active{background:var(--surface);border-color:var(--border);color:var(--text)}',
+      '.theta-side-tabs-grow{flex:1}',
+      '.theta-pane-close{width:26px;height:26px;display:grid;place-items:center;border-radius:6px;border:none;background:transparent;color:var(--text-3);cursor:pointer;font-size:17px;line-height:1}',
+      '.theta-pane-close:hover{background:var(--surface-2);color:var(--text)}',
+      '.theta-browser-bar{display:flex;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid var(--border);background:var(--bg);flex:0 0 auto}',
+      '.theta-browser-nav{display:flex;align-items:center;gap:2px}',
+      '.theta-browser-btn{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-2);cursor:pointer}',
       '.theta-browser-btn:hover{background:var(--surface-2);color:var(--text)}',
-      '.theta-browser-btn:disabled{opacity:.4;cursor:default}',
       '.theta-browser-addr{flex:1;min-width:0;height:30px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:0 9px;font-family:var(--font-mono);font-size:11.6px;outline:none}',
       '.theta-browser-addr:focus{border-color:var(--border-strong)}',
-      '.theta-browser-view{flex:1;min-height:0;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12.5px;text-align:center;padding:20px}',
-      '.theta-browser-view>div{max-width:360px;line-height:1.5}',
-      '.theta-browser-status{flex:0 0 auto;padding:4px 9px;border-top:1px solid var(--border);background:var(--bg-elev);color:var(--text-3);font-size:10.8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.theta-term-panel{position:fixed;right:16px;top:52px;bottom:84px;width:min(720px,52vw);z-index:9000;display:none;flex-direction:column;border:1px solid var(--border-strong);border-radius:12px;background:var(--bg);box-shadow:var(--shadow);overflow:hidden}',
-      '.theta-term-panel.open{display:flex}',
-      '.theta-term-bar{display:flex;align-items:center;gap:4px;padding:5px 8px;border-bottom:1px solid var(--border);background:var(--bg-elev);flex:0 0 auto;min-height:36px}',
+      '.theta-browser-view{flex:1;min-height:0;position:relative;background:var(--surface);color:var(--text-3);display:flex;align-items:center;justify-content:center;text-align:center}',
+      '.theta-browser-placeholder{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px;max-width:270px}',
+      '.theta-browser-placeholder strong{font-size:13px;color:var(--text-2);font-weight:600}',
+      '.theta-browser-placeholder span{font-size:12px;line-height:1.45}',
+      '.theta-browser-status{flex:0 0 auto;height:26px;display:flex;align-items:center;padding:0 10px;border-top:1px solid var(--border);background:var(--bg-elev);color:var(--text-3);font-size:10.8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.theta-term-bar{flex:0 0 38px;display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid var(--border);background:var(--bg)}',
       '.theta-term-tabs{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto}',
-      '.theta-term-tab{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-3);font-size:11.6px;cursor:pointer;white-space:nowrap}',
+      '.theta-term-tab{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-3);font-size:11.6px;cursor:pointer;white-space:nowrap}',
       '.theta-term-tab:hover{background:var(--surface-2);color:var(--text-2)}',
       '.theta-term-tab.active{background:var(--surface);border-color:var(--border);color:var(--text)}',
       '.theta-term-tab.dead{opacity:.65}',
       '.theta-term-tab-x{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:4px;font-size:12px;line-height:1;color:var(--text-3)}',
       '.theta-term-tab-x:hover{background:var(--surface-3);color:var(--text)}',
-      '.theta-term-add,.theta-term-close{height:28px;min-width:28px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-2);cursor:pointer;font-size:11.5px}',
-      '.theta-term-add:hover,.theta-term-close:hover{background:var(--surface-2);color:var(--text)}',
+      '.theta-term-add{height:28px;min-width:28px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-2);cursor:pointer;font-size:11.5px}',
+      '.theta-term-add:hover{background:var(--surface-2);color:var(--text)}',
       '.theta-term-hosts{flex:1;min-height:0;position:relative;background:var(--bg)}',
-      '.theta-term-host{position:absolute;inset:0;padding:8px 10px;display:none}',
+      '.theta-term-host{position:absolute;inset:0;padding:6px 4px 4px 8px;display:none}',
       '.theta-term-host.active{display:block}',
-      '.theta-term-hint{flex:0 0 auto;padding:4px 10px;border-top:1px solid var(--border);background:var(--bg-elev);color:var(--text-3);font-size:10.7px}',
+      '@media (max-width:860px){:root{--theta-side-w:min(420px,70vw)}}',
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -78,32 +113,39 @@
 
   function buildBrowserPanel() {
     if (browserPanel) return browserPanel;
-    var p = el('div', 'theta-browser-panel theta-panel');
+    var p = el('div', 'theta-browser-panel theta-side-pane theta-panel');
     p.setAttribute('data-testid', 'browser-panel');
     p.innerHTML =
+      '<div class="theta-side-tabs">' +
+      '<button type="button" class="theta-side-tab" data-side-tab="browser">' + svgIcon('browser') + '<span>Браузер</span></button>' +
+      '<button type="button" class="theta-side-tab" data-side-tab="terminal">' + svgIcon('terminal') + '<span>Терминал</span></button>' +
+      '<span class="theta-side-tabs-grow"></span>' +
+      '<button type="button" class="theta-pane-close" data-b="close" title="Закрыть панель">×</button>' +
+      '</div>' +
       '<div class="theta-browser-bar">' +
       '<div class="theta-browser-nav">' +
-      '<button type="button" class="theta-browser-btn" data-b="back" title="Back">' + svgIcon('back') + '</button>' +
-      '<button type="button" class="theta-browser-btn" data-b="forward" title="Forward">' + svgIcon('forward') + '</button>' +
-      '<button type="button" class="theta-browser-btn" data-b="reload" title="Reload">' + svgIcon('reload') + '</button>' +
+      '<button type="button" class="theta-browser-btn" data-b="back" title="Назад">' + svgIcon('back') + '</button>' +
+      '<button type="button" class="theta-browser-btn" data-b="forward" title="Вперёд">' + svgIcon('forward') + '</button>' +
+      '<button type="button" class="theta-browser-btn" data-b="reload" title="Обновить">' + svgIcon('reload') + '</button>' +
       '</div>' +
-      '<input class="theta-browser-addr" data-testid="browser-address" spellcheck="false" autocomplete="off" placeholder="http://localhost:5173 or https://example.com" aria-label="Address" />' +
-      '<button type="button" class="btn btn-secondary btn-sm" data-b="go">Open</button>' +
-      '<button type="button" class="theta-browser-btn" data-b="close" title="Close browser">' + svgIcon('close') + '</button>' +
+      '<input class="theta-browser-addr" data-testid="browser-address" spellcheck="false" autocomplete="off" placeholder="http://localhost:5173" aria-label="Адрес" />' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-b="go">Перейти</button>' +
       '</div>' +
-      '<div class="theta-browser-view" data-testid="browser-view"><div>Built-in browser.<br>Enter a URL above (for example <b>http://localhost:3000</b>) and press Enter.<br>The agent can also control this page with <b>browser_open</b>, <b>browser_read</b>, <b>browser_click</b> and <b>browser_type</b>.</div></div>' +
-      '<div class="theta-browser-status">Ready</div>';
-    document.body.appendChild(p);
+      '<div class="theta-browser-view" data-testid="browser-view"><div class="theta-browser-placeholder"><strong>Введите адрес страницы</strong><span>Локальный сервер или сайт откроется здесь.</span></div></div>' +
+      '<div class="theta-browser-status">Готово</div>';
+    (document.querySelector('.app') || document.body).appendChild(p);
     var addr = p.querySelector('.theta-browser-addr');
     var status = p.querySelector('.theta-browser-status');
     function navigate() {
       var value = addr.value.trim();
       if (!value) return;
       lastBrowserUrl = value;
-      status.textContent = 'Loading ' + value + '…';
+      status.textContent = tr('Загрузка…') + ' ' + value;
       if (window.theta && window.theta.browser) {
-        window.theta.browser.navigate(value).then(applyBrowserState).catch(function (err) {
-          status.textContent = String((err && err.message) || err);
+        sendBrowserBounds(function () {
+          window.theta.browser.navigate(value).then(applyBrowserState).catch(function (err) {
+            status.textContent = String((err && err.message) || err);
+          });
         });
       }
     }
@@ -113,6 +155,11 @@
       if (e.key === 'Escape') { e.preventDefault(); hideBrowser(); }
     });
     p.addEventListener('click', function (e) {
+      var tab = e.target && e.target.closest ? e.target.closest('[data-side-tab]') : null;
+      if (tab) {
+        if (tab.getAttribute('data-side-tab') === 'terminal') showTerminalPanel();
+        return;
+      }
       var btn = e.target && e.target.closest ? e.target.closest('[data-b]') : null;
       if (!btn) return;
       var action = btn.getAttribute('data-b');
@@ -136,16 +183,15 @@
     var parts = [];
     if (st.title) parts.push(st.title);
     if (st.url) parts.push(st.url);
-    if (st.loading) parts.push('loading…');
     if (parts.length) status.textContent = parts.join(' · ');
-    else if (!status.textContent) status.textContent = 'Ready';
+    else if (!status.textContent || status.textContent === tr('Готово')) status.textContent = tr('Готово');
   }
 
-  function sendBrowserBounds() {
+  function sendBrowserBounds(done) {
     boundsQueued = false;
-    if (!browserPanel) return;
+    if (!browserPanel) { if (done) done(); return; }
     var view = browserPanel.querySelector('.theta-browser-view');
-    if (!view) return;
+    if (!view) { if (done) done(); return; }
     var rect = view.getBoundingClientRect();
     var bounds = {
       x: Math.round(rect.left),
@@ -155,29 +201,32 @@
       visible: browserOpen,
     };
     if (window.theta && window.theta.browser) {
-      window.theta.browser.setBounds(bounds).catch(function () {});
-    }
+      window.theta.browser.setBounds(bounds).then(function () { if (done) done(); }).catch(function () { if (done) done(); });
+    } else if (done) done();
   }
 
   function queueBrowserBounds() {
     if (boundsQueued) return;
     boundsQueued = true;
-    requestAnimationFrame(sendBrowserBounds);
+    requestAnimationFrame(function () { sendBrowserBounds(); });
   }
 
   function showBrowser(url, skipNavigate) {
     addStyles();
-    hideTerminalPanel();
+    if (terminalOpen) hideTerminalPanel();
     var p = buildBrowserPanel();
     browserPanel = p;
     browserOpen = true;
     p.classList.add('open');
+    updateSideLayout();
     var addr = p.querySelector('.theta-browser-addr');
     if (url) {
       addr.value = url;
       lastBrowserUrl = url;
       if (!skipNavigate && window.theta && window.theta.browser) {
-        window.theta.browser.navigate(url).then(applyBrowserState).catch(function () {});
+        sendBrowserBounds(function () {
+          window.theta.browser.navigate(url).then(applyBrowserState).catch(function () {});
+        });
       }
     } else if (lastBrowserUrl && !addr.value) {
       addr.value = lastBrowserUrl;
@@ -194,6 +243,7 @@
     if (!browserPanel) return;
     browserOpen = false;
     browserPanel.classList.remove('open');
+    updateSideLayout();
     if (window.theta && window.theta.browser) {
       window.theta.browser.close().then(applyBrowserState).catch(function () {});
     }
@@ -251,19 +301,28 @@
 
   function buildTerminalPanel() {
     if (terminalPanel) return terminalPanel;
-    var p = el('div', 'theta-term-panel theta-panel');
+    var p = el('div', 'theta-term-panel theta-side-pane theta-panel');
     p.setAttribute('data-testid', 'pty-panel');
     p.innerHTML =
+      '<div class="theta-side-tabs">' +
+      '<button type="button" class="theta-side-tab" data-side-tab="browser">' + svgIcon('browser') + '<span>Браузер</span></button>' +
+      '<button type="button" class="theta-side-tab" data-side-tab="terminal">' + svgIcon('terminal') + '<span>Терминал</span></button>' +
+      '<span class="theta-side-tabs-grow"></span>' +
+      '<button type="button" class="theta-pane-close" data-testid="pty-close" title="Скрыть терминал">×</button>' +
+      '</div>' +
       '<div class="theta-term-bar">' +
       '<div class="theta-term-tabs" data-testid="pty-tabs"></div>' +
-      '<button type="button" class="theta-term-add" data-testid="pty-new-tab" title="New terminal tab (persistent PowerShell)">' + svgIcon('plus') + '<span>New tab</span></button>' +
-      '<button type="button" class="theta-term-close" data-testid="pty-close" title="Hide terminal panel (sessions keep running)">' + svgIcon('close') + '</button>' +
+      '<button type="button" class="theta-term-add" data-testid="pty-new-tab" title="Новая вкладка">' + svgIcon('plus') + '</button>' +
       '</div>' +
-      '<div class="theta-term-hosts" data-testid="pty-hosts"></div>' +
-      '<div class="theta-term-hint">Full interactive PowerShell (ConPTY): colors, prompts, vim/ssh and persistent current directory per tab. Ctrl + ` toggles this panel.</div>';
-    document.body.appendChild(p);
+      '<div class="theta-term-hosts" data-testid="pty-hosts"></div>';
+    (document.querySelector('.app') || document.body).appendChild(p);
     p.querySelector('[data-testid="pty-new-tab"]').addEventListener('click', function () { createPtySession(); });
     p.querySelector('[data-testid="pty-close"]').addEventListener('click', function () { hideTerminalPanel(); });
+    p.addEventListener('click', function (e) {
+      var tab = e.target && e.target.closest ? e.target.closest('[data-side-tab]') : null;
+      if (!tab) return;
+      if (tab.getAttribute('data-side-tab') === 'browser') showBrowser(lastBrowserUrl || '');
+    });
     if (window.ResizeObserver) {
       var ro = new ResizeObserver(function () {
         if (terminalOpen) fitActiveTerminal();
@@ -349,7 +408,7 @@
   function createPtySession() {
     if (!window.Terminal || !window.FitAddon) {
       ptySessions.push({
-        id: 'missing', title: 'Terminal unavailable', dead: true,
+        id: 'missing', title: tr('Терминал недоступен'), dead: true,
         term: { write: function () {} }, fit: { fit: function () {} },
         host: el('div'), dispose: function () {},
       });
@@ -374,7 +433,7 @@
     var fit = new window.FitAddon.FitAddon();
     term.loadAddon(fit);
     term.open(host);
-    var sess = { id: id, title: 'PowerShell ' + ptyCounter, term: term, fit: fit, host: host, dead: false, exited: false };
+    var sess = { id: id, title: tr('Терминал') + ' ' + ptyCounter, term: term, fit: fit, host: host, dead: false, exited: false };
     ptySessions.push(sess);
     activePtyId = id;
     host.classList.add('active');
@@ -428,6 +487,7 @@
     terminalPanel = p;
     terminalOpen = true;
     p.classList.add('open');
+    updateSideLayout();
     if (!ptySessions.length) createPtySession();
     else activatePtySession(activePtyId || ptySessions[0].id);
     if (!xtermThemeObserver) {
@@ -443,6 +503,7 @@
   function hideTerminalPanel() {
     terminalOpen = false;
     if (terminalPanel) terminalPanel.classList.remove('open');
+    updateSideLayout();
   }
 
   // ---------------- Titlebar buttons & shortcuts ----------------
@@ -456,8 +517,8 @@
       var b = el('button', 'titlebar-icon-btn');
       b.type = 'button';
       b.setAttribute('data-testid', 'browser-toggle');
-      b.title = 'Built-in browser (Ctrl+Shift+E)';
-      b.setAttribute('aria-label', 'Built-in browser');
+      b.title = 'Браузер (Ctrl+Alt+B)';
+      b.setAttribute('aria-label', 'Браузер');
       b.innerHTML = svgIcon('browser');
       b.addEventListener('click', function () { if (browserOpen) hideBrowser(); else showBrowser(); });
       toggle.parentNode.insertBefore(b, toggle);
@@ -466,8 +527,8 @@
       var t = el('button', 'titlebar-icon-btn');
       t.type = 'button';
       t.setAttribute('data-testid', 'terminal-toggle');
-      t.title = 'Terminal (Ctrl+`)';
-      t.setAttribute('aria-label', 'Interactive terminal');
+      t.title = 'Терминал (Ctrl+Alt+T)';
+      t.setAttribute('aria-label', 'Терминал');
       t.innerHTML = svgIcon('terminal');
       t.addEventListener('click', function () { if (terminalOpen) hideTerminalPanel(); else showTerminalPanel(); });
       toggle.parentNode.insertBefore(t, toggle);
@@ -480,19 +541,32 @@
       if (terminalOpen) hideTerminalPanel(); else showTerminalPanel();
       return;
     }
+    if (e.ctrlKey && e.altKey && !e.shiftKey && (e.code === 'KeyB' || e.key === 'b' || e.key === 'B')) {
+      e.preventDefault();
+      if (browserOpen) hideBrowser(); else showBrowser(lastBrowserUrl || '');
+      return;
+    }
+    if (e.ctrlKey && e.altKey && !e.shiftKey && (e.code === 'KeyT' || e.key === 't' || e.key === 'T')) {
+      e.preventDefault();
+      if (terminalOpen) hideTerminalPanel(); else showTerminalPanel();
+      return;
+    }
     if (e.ctrlKey && e.shiftKey && !e.altKey && (e.key === 'E' || e.key === 'e')) {
       e.preventDefault();
-      if (browserOpen) hideBrowser(); else showBrowser();
+      if (browserOpen) hideBrowser(); else showBrowser(lastBrowserUrl || '');
     }
   }
 
   function init() {
     addStyles();
+    setSideVars();
+    updateSideLayout();
     injectTitlebarButtons();
     var obs = new MutationObserver(function () { injectTitlebarButtons(); });
     obs.observe(document.body, { childList: true, subtree: true });
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('resize', function () {
+      setSideVars();
       if (browserOpen) queueBrowserBounds();
       if (terminalOpen) fitActiveTerminal();
     });

@@ -115,11 +115,13 @@ fn screen_rect(st: &BrowserState) -> (PhysicalPosition<i32>, PhysicalSize<u32>) 
             }
         }
     }
-    // Unset bounds -> dock to the right side of the main window.
+    // Unset bounds -> dock to the right side of the main window (same geometry as the side pane).
     let (lx, ly, lw, lh) = if st.width < 80.0 || st.height < 80.0 {
-        let w = (logical_w * 0.52).clamp(360.0, 720.0);
-        let h = (logical_h - 52.0 - 84.0).max(200.0);
-        (logical_w - 16.0 - w, 52.0, w, h)
+        let w = (logical_w * 0.44)
+            .clamp(380.0, 620.0)
+            .min((logical_w - 80.0).max(280.0));
+        let h = (logical_h - 40.0).max(200.0);
+        (logical_w - w, 40.0, w, h)
     } else {
         (st.x.max(0.0), st.y.max(0.0), st.width, st.height)
     };

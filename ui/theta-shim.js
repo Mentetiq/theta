@@ -50,6 +50,7 @@
       return () => eventListeners.delete(listener);
     },
     settings: {
+      get: () => call('settings:get'),
       update: (patch) => call('settings:update', patch),
       saveProvider: (input) => call('settings:saveProvider', input),
       deleteProvider: (id) => call('settings:deleteProvider', id),
@@ -136,6 +137,8 @@
     app: {
       info: () => call('app:info'),
       openDataDir: () => call('app:openDataDir'),
+      enablePortableData: () => call('app:enablePortableData'),
+      restart: () => call('app:restart'),
       minimize: () => {
         void call('app:minimize');
       },

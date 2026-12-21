@@ -12,3 +12,6 @@
 # Environment files
 .env
 .env.*
+
+/Theta-data/
+

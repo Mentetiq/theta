@@ -335,6 +335,13 @@ try {
   await page.waitForSelector('.app[data-chat-width="wide"]', { timeout: 5000 });
   await page.locator('[data-testid="font-size-small"]').click();
   await page.waitForSelector('.app[data-font-size="small"]', { timeout: 5000 });
+  // Fixed dark palettes force dark rendering even when the appearance mode is light.
+  await page.locator('[data-testid="color-theme-dracula"]').click();
+  await page.waitForSelector('.app[data-color-theme="dracula"][data-theme="dark"]', { timeout: 5000 });
+  const draculaBg = await page.evaluate(() => getComputedStyle(document.querySelector('.app')).getPropertyValue('--bg').trim());
+  assert.equal(draculaBg, '#282a36');
+  await page.locator('[data-testid="color-theme-theta"]').click();
+  await page.waitForSelector('.app[data-color-theme="theta"][data-theme="light"]', { timeout: 5000 });
   await shot('07-interface');
   // Interface: default language is English; the language selector switches languages instantly.
   await page.waitForSelector('[data-testid="language-select"]', { timeout: 8000 });

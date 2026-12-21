@@ -27,7 +27,7 @@ Open **[Releases → latest](https://github.com/Mentetiq/theta/releases/latest)*
 | Linux (x64) | `Theta-linux-x86_64` | `chmod +x Theta-linux-x86_64 && ./Theta-linux-x86_64` |
 | macOS (Apple Silicon) | `Theta-macos-arm64` | `chmod +x Theta-macos-arm64 && xattr -d com.apple.quarantine Theta-macos-arm64 && ./Theta-macos-arm64` |
 
-The app is portable: settings live in the per-user Theta data folder (`%APPDATA%\Theta` on Windows, `~/.config/Theta` on Linux, `~/Library/Application Support/Theta` on macOS).
+The app is portable: settings live in the per-user Theta data folder (`%APPDATA%\Theta` on Windows, `~/.config/Theta` on Linux, `~/Library/Application Support/Theta` on macOS). For an OS reinstall, open **Settings → Data → Make portable**: Theta copies settings, chats, skills and keys next to `Theta.exe` into `Theta-data/` and uses that folder on every next launch.
 
 - **Windows:** if SmartScreen appears, choose **More info → Run anyway** (the build is not code-signed).
 - **macOS:** the build is not notarized; right-click → **Open** or clear the quarantine flag as shown above.
@@ -147,6 +147,7 @@ Right-side workspace and shortcuts:
 - 16 colour themes, light/dark/system, accent colours, density and font settings
 - API keys encrypted at rest: DPAPI on Windows, ChaCha20-Poly1305 with a per-user key on Linux and macOS
 - File tools confined to the workspace; approvals for commands, edits and MCP
+- Projects: custom name, uploaded icon and color per folder (workspace menu → Project settings)
 - Queue messages, edit messages, export/import chats as JSON, token telemetry
 
 </td>
@@ -211,7 +212,7 @@ Theta stores everything in one per-user data folder:
 
 | Path (inside the data folder) | Contents |
 | :--- | :--- |
-| `settings.json` | settings, providers, active model, language, theme, bridges, MCP servers |
+| `settings.json` | settings, providers, active model, language, theme, projects (name/icon/color), bridges, MCP servers |
 | `sessions/*.json` | chat history and file-change diffs |
 | `skills/` | Theta's own skills (including bundled `rust-qua`) |
 | `skills-archive/` | deleted skills kept for one-click reinstall |
@@ -219,13 +220,13 @@ Theta stores everything in one per-user data folder:
 | `screenshots/` | browser screenshots saved by the agent |
 | `secret.key` | Linux/macOS only: per-user key for encrypting saved secrets (0600) |
 
-API keys and the OpenCode bridge password are encrypted at rest (DPAPI on Windows, ChaCha20-Poly1305 on Linux and macOS) and never returned to the UI. You can override the data folder with the `THETA_USER_DATA` environment variable.
+API keys and the OpenCode bridge password are encrypted at rest (DPAPI on Windows, ChaCha20-Poly1305 on Linux and macOS) and never returned to the UI. You can override the data folder with the `THETA_USER_DATA` environment variable. To survive an OS reinstall, enable **Settings → Data → Make portable**: data is copied to `Theta-data/` next to the executable and used automatically from then on.
 
 ## 09 / Verified
 
 - `cargo fmt --check` — clean.
 - `cargo clippy --all-targets --all-features -- -D warnings` — clean on Windows.
-- `cargo test` — 24 unit tests (SKILL.md parser, path safety, HTML extraction, tool-call/bridge parsing, MCP SSE/names/schemas, secret encryption round-trip, secret redaction, URL-origin checks, link-local/metadata blocking, export file names).
+- `cargo test` — 25 unit tests (SKILL.md parser, path safety, HTML extraction, tool-call/bridge parsing, MCP SSE/names/schemas, secret encryption round-trip, secret redaction, URL-origin checks, link-local/metadata blocking, export file names).
 - GitHub Actions **build** workflow — fmt, clippy, tests and release build on `windows-latest`, `ubuntu-22.04` and `macos-latest` (`.github/workflows/build.yml`).
 - `tests/e2e.mjs` on the release binary via WebView2 CDP: provider setup, streaming chat, full tool loop with approvals and reverts, skills (`rust-qua` seeded, search, archive, one-click install, `@` mention, `load_skill` with resource file), languages (`en`/`de`/`ru`/`zh` and persistence), MCP probe/save/call, custom CLI bridge, chat export/import, files/terminal/network, OpenCode bridge, Responses fallback, HTTP 401 card, reasoning, abort, window controls.
 - Interactive terminal checked separately: xterm.js panel renders a real PowerShell prompt, `Write-Output` appears in the terminal, second tab opens, 0 page errors.

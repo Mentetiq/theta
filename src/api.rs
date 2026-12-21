@@ -57,6 +57,60 @@ pub fn default_workspace_from_settings(settings: &Value) -> String {
     home_dir()
 }
 
+fn copy_dir_contents(src: &std::path::Path, dst: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    let rd = std::fs::read_dir(src).map_err(|e| e.to_string())?;
+    for entry in rd.flatten() {
+        let from = entry.path();
+        let name = entry.file_name();
+        if name == ".portable" {
+            continue;
+        }
+        let to = dst.join(&name);
+        let ft = entry.file_type().map_err(|e| e.to_string())?;
+        if ft.is_dir() {
+            copy_dir_contents(&from, &to)?;
+        } else if ft.is_file() {
+            std::fs::copy(&from, &to).map_err(|e| e.to_string())?;
+            crate::util::restrict_file(&to);
+        }
+    }
+    Ok(())
+}
+
+fn enable_portable_data() -> Result<Value, String> {
+    let current = std::path::PathBuf::from(store::data_dir());
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe_dir = exe
+        .parent()
+        .ok_or_else(|| "Не удалось определить папку приложения.".to_string())?;
+    let dest = exe_dir.join("Theta-data");
+    if dest == current {
+        return Ok(json!({ "ok": true, "path": dest.to_string_lossy(), "already": true }));
+    }
+    if dest.exists() {
+        let non_empty = std::fs::read_dir(&dest)
+            .map(|mut rd| rd.next().is_some())
+            .unwrap_or(false);
+        if non_empty {
+            return Err(format!(
+                "Папка {} уже существует и не пуста. Удалите или переименуйте её и повторите.",
+                dest.to_string_lossy()
+            ));
+        }
+    }
+    std::fs::create_dir_all(&dest).map_err(|e| format!("Не удалось создать папку данных: {e}"))?;
+    crate::util::restrict_dir(&dest);
+    copy_dir_contents(&current, &dest)?;
+    std::fs::write(dest.join(".portable"), b"1").map_err(|e| e.to_string())?;
+    crate::util::restrict_file(&dest.join(".portable"));
+    Ok(json!({
+        "ok": true,
+        "path": dest.to_string_lossy(),
+        "restartRequired": true,
+    }))
+}
+
 fn empty_import(message: &str) -> Value {
     json!({
         "settings": store::get_public_settings(),
@@ -213,6 +267,7 @@ pub async fn handle_api(
             }))
         }
         "settings:update" => Ok(store::update_settings(&arg(0))),
+        "settings:get" => Ok(store::get_public_settings()),
         "settings:saveProvider" => {
             let input = arg(0);
             if !input.is_object() {
@@ -537,6 +592,19 @@ pub async fn handle_api(
             let _ = std::fs::create_dir_all(&dir);
             open_path(&dir)?;
             Ok(Value::Null)
+        }
+        "app:enablePortableData" => enable_portable_data(),
+        "app:restart" => {
+            if let Some(app) = crate::APP.get() {
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(150));
+                    handle.restart();
+                });
+                Ok(Value::Null)
+            } else {
+                Err("Приложение ещё не готово.".into())
+            }
         }
         "app:isMaximized" => Ok(json!(window.is_maximized().unwrap_or(false))),
         "app:minimize" => {
