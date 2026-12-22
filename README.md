@@ -13,6 +13,8 @@ It reads and edits your project, runs shell commands with approvals, connects to
 
 Part of the **Mentetiq** ecosystem: small, sharp software that does one job well.
 
+**Brand assets:** [`logo.svg`](logo.svg) · [`logo.png`](logo.png) · [`logo-mark.svg`](logo-mark.svg) (dark) · [`logo-mark-white.svg`](logo-mark-white.svg) (light) · [`docs/banner.svg`](docs/banner.svg)
+
 ## 02 / Install
 
 > **TL;DR** — download the build for your OS, run it, done. No installer, no Node.js, no Electron, no runtime folders.
@@ -197,6 +199,8 @@ Theta-Rust/
   .github/workflows/build.yml CI: fmt, clippy, tests and release builds on Windows, Linux, macOS
   tests/                      e2e (Playwright + WebView2 CDP) and mock servers
   docs/                       banner, badges and screenshots
+  logo.svg, logo.png          Theta logo (circle with centered crossbar)
+  logo-mark*.svg              transparent monochrome mark for dark/light surfaces
   Theta.exe                   ready-to-run Windows release binary
 ```
 
